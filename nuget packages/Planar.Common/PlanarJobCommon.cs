@@ -278,10 +278,10 @@ namespace Planar.Job
         {
             if (Mode != RunningMode.Debug) { return false; }
             var type = ShowJobMenu(properties);
-            return await Debug(type, _mainCancellationTokenSource.Token);
+            return await Debug(type, properties, _mainCancellationTokenSource.Token);
         }
 
-        private static async Task<bool> Debug(Type jobType, CancellationToken cancellationToken)
+        private static async Task<bool> Debug(Type jobType, IHostedJobProperties properties, CancellationToken cancellationToken)
         {
             if (Mode != RunningMode.Debug) { return false; }
 
@@ -294,7 +294,7 @@ namespace Planar.Job
             Console.ResetColor();
             await Console.Out.WriteLineAsync("---------------------------------------");
 
-            var (Success, Instance) = await Execute(jobType, hostedProperties: null, json, cancellationToken);
+            var (Success, Instance) = await Execute(jobType, hostedProperties: properties, json, cancellationToken);
 
             await Instance.PrintDebugSummary(Success);
             await Console.Out.WriteLineAsync("---------------------------------------");

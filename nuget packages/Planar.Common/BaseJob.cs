@@ -169,8 +169,8 @@ namespace Planar.Job
                 });
 
                 SafeHandle(() => _timeoutTimer?.Dispose());
-                SafeHandle(() => MqttClient.Connected -= MqttClient_Connected);
-                if (!_isHosted) { await SafeHandleAsync(() => MqttClient.StopAsync(_context.FireInstanceId)); }
+                if (PlanarJobCommon.Mode == RunningMode.Release) { SafeHandle(() => MqttClient.Connected -= MqttClient_Connected); }
+                if (PlanarJobCommon.Mode == RunningMode.Release && !_isHosted) { await SafeHandleAsync(() => MqttClient.StopAsync(_context.FireInstanceId)); }
             }
         }
 
@@ -290,6 +290,8 @@ namespace Planar.Job
 
         private async Task<bool> SafeStartMqttClient(TimeSpan connectTimeout)
         {
+            if (PlanarJobCommon.Mode == RunningMode.Release) { return true; }
+
             try
             {
                 _executeResetEvent = new AutoResetEvent(false);
@@ -317,6 +319,8 @@ namespace Planar.Job
 
         private async Task SendHealthCheckSignal(int count)
         {
+            if (PlanarJobCommon.Mode != RunningMode.Release) { return; }
+
             for (int i = 0; i < count; i++)
             {
                 await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.HealthCheck);
@@ -618,12 +622,16 @@ namespace Planar.Job
 
         private async Task HandleException(Exception ex)
         {
-            var text = await _baseJobFactory.ReportException(ex);
             if (PlanarJobCommon.Mode == RunningMode.Debug)
             {
+                var text = BaseJobFactory.GetExceptionText(ex);
                 Console.ForegroundColor = ConsoleColor.Red;
                 await Console.Error.WriteLineAsync(text);
                 Console.ResetColor();
+            }
+            else if (PlanarJobCommon.Mode == RunningMode.Release)
+            {
+                await _baseJobFactory.ReportException(ex);
             }
         }
 

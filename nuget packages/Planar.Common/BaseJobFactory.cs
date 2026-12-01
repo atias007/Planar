@@ -211,7 +211,7 @@ namespace Planar.Job
 
         #region Inner
 
-        internal async Task<string> ReportException(Exception ex)
+        internal async Task ReportException(Exception ex)
         {
             var text = GetExceptionText(ex);
             var innerEx = GetMostInnerException(ex);
@@ -224,8 +224,6 @@ namespace Planar.Job
             };
 
             await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.ReportExceptionV2, dto);
-
-            return text;
         }
 
         private static Exception GetMostInnerException(Exception ex)
@@ -239,7 +237,7 @@ namespace Planar.Job
             return innerException;
         }
 
-        private static string GetExceptionText(Exception ex)
+        internal static string GetExceptionText(Exception ex)
         {
             var hide = HideStackTrace(ex);
             if (hide) { return ex.Message; }
