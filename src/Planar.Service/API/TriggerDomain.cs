@@ -9,7 +9,6 @@ using Planar.Service.General;
 using Planar.Service.MapperProfiles;
 using Planar.Service.Model;
 using Quartz;
-using Quartz.Impl.Matchers;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -41,7 +40,7 @@ public class TriggerDomain(IServiceProvider serviceProvider) : BaseJobBL<Trigger
         try
         {
             var triggers = await BuildTriggers(info.Trigger);
-            await scheduler.ScheduleJob(info.JobDetails, triggers, true);
+            await scheduler.ScheduleJob(info.JobDetails, triggers, ScheduleJobOptions.Replacing);
             AuditTriggerSafe(info.TriggerKey, $"clear trigger data. {keyCount} key(s)");
         }
         finally
@@ -130,7 +129,7 @@ public class TriggerDomain(IServiceProvider serviceProvider) : BaseJobBL<Trigger
         try
         {
             var triggers = await BuildTriggers(info.Trigger);
-            await scheduler.ScheduleJob(info.JobDetails, triggers, true);
+            await scheduler.ScheduleJob(info.JobDetails, triggers, ScheduleJobOptions.Replacing);
             AuditTriggerSafe(info.TriggerKey, description, new { value = new_value });
         }
         finally
@@ -156,7 +155,7 @@ public class TriggerDomain(IServiceProvider serviceProvider) : BaseJobBL<Trigger
         try
         {
             var triggers = await BuildTriggers(info.Trigger);
-            await scheduler.ScheduleJob(info.JobDetails, triggers, true);
+            await scheduler.ScheduleJob(info.JobDetails, triggers, ScheduleJobOptions.Replacing);
             AuditTriggerSafe(info.TriggerKey, GetTriggerAuditDescription("remove", key), new { value = auditValue?.Trim() }, addTriggerInfo: true);
         }
         finally
@@ -417,7 +416,7 @@ public class TriggerDomain(IServiceProvider serviceProvider) : BaseJobBL<Trigger
         try
         {
             var triggers = await BuildTriggers(trigger);
-            await scheduler.ScheduleJob(jobDetails, triggers, true);
+            await scheduler.ScheduleJob(jobDetails, triggers, ScheduleJobOptions.Replacing);
         }
         finally
         {

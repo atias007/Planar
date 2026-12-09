@@ -1,9 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Query.SqlExpressions;
 using Microsoft.Extensions.Logging;
 using Planar.API.Common.Entities;
 using Planar.Common;
-using Planar.Hooks.General;
 using Planar.Service.API.Helpers;
 using Planar.Service.Data;
 using Planar.Service.Exceptions;
@@ -11,8 +9,6 @@ using Planar.Service.General;
 using Planar.Service.MapperProfiles;
 using Planar.Service.Model;
 using Quartz;
-using Quartz.Impl.Matchers;
-using Quartz.Util;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -225,7 +221,7 @@ public partial class JobDomain
         var d_trigger = await SchedulerUtil.GetCircuitBreakerTrigger(source.Key);
         if (d_trigger != null)
         {
-            target.CircuitBreaker.WillBeResetAt = d_trigger.GetNextFireTimeUtc()?.LocalDateTime;
+            target.CircuitBreaker.WillBeResetAt = d_trigger.NextFireTimeUtc?.LocalDateTime;
             if (
                 d_trigger.JobDataMap.TryGetString(AutoResumeJobUtil.Created, out var createdText) &&
                 DateTime.TryParse(createdText, CultureInfo.CurrentCulture, out var created))

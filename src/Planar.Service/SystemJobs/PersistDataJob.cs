@@ -15,9 +15,9 @@ namespace Planar.Service.SystemJobs;
 
 public sealed class PersistDataJob(IServiceScopeFactory scopeFactory, ILogger<PersistDataJob> logger) : SystemJob, IJob
 {
-    public async Task Execute(IJobExecutionContext context)
+    public async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
-        await SafeDoWork(context);
+        await SafeDoWork(context, cancellationToken);
     }
 
     public static async Task Schedule(ISchedulerFactory schedulerFactory, CancellationToken stoppingToken = default)
@@ -28,11 +28,11 @@ public sealed class PersistDataJob(IServiceScopeFactory scopeFactory, ILogger<Pe
         await ScheduleHighPriority<PersistDataJob>(scheduler, description, cronexpr, stoppingToken: stoppingToken);
     }
 
-    private async Task SafeDoWork(IJobExecutionContext context)
+    private async Task SafeDoWork(IJobExecutionContext context, CancellationToken cancellationToken)
     {
         try
         {
-            await DoWork();
+            await DoWork(cancellationToken);
             SafeSetLastRun(context, logger);
         }
         catch (Exception ex)
@@ -41,16 +41,16 @@ public sealed class PersistDataJob(IServiceScopeFactory scopeFactory, ILogger<Pe
         }
     }
 
-    private async Task DoWork()
+    private async Task DoWork(CancellationToken cancellationToken)
     {
         using var scope = scopeFactory.CreateScope();
         var schedulerUtil = scope.ServiceProvider.GetRequiredService<SchedulerUtil>();
-        var runningJobs = await schedulerUtil.GetPersistanceRunningJobsInfo();
+        var runningJobs = await schedulerUtil.GetPersistanceRunningJobsInfo(cancellationToken);
 
         if (AppSettings.Cluster.Clustering)
         {
             var clusterUtil = scope.ServiceProvider.GetRequiredService<ClusterUtil>();
-            var clusterRunningJobs = await clusterUtil.GetPersistanceRunningJobsInfo();
+            var clusterRunningJobs = await clusterUtil.GetPersistenceRunningJobsInfo(cancellationToken);
             runningJobs ??= [];
 
             if (clusterRunningJobs != null)
@@ -74,7 +74,7 @@ public sealed class PersistDataJob(IServiceScopeFactory scopeFactory, ILogger<Pe
             var dal = scope.ServiceProvider.GetRequiredService<IHistoryData>();
             await Policy.Handle<Exception>()
                     .WaitAndRetryAsync(3, i => TimeSpan.FromSeconds(1 * i))
-                    .ExecuteAsync(() => dal?.PersistJobInstanceData(log));
+                    .ExecuteAsync(() => dal?.PersistJobInstanceData(log, cancellationToken));
         }
     }
 }

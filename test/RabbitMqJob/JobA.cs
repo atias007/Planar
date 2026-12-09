@@ -59,7 +59,6 @@ internal class JobA : BaseJob
             "EndTime": null,
             "StartTime": "2026-04-28T11:18:15.2129826+00:00",
             "Priority": 5,
-            "HasMillisecondPrecision": true,
             "HasRetry": false,
             "IsRetryTrigger": false,
             "IsLastRetry": null,

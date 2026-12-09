@@ -236,7 +236,7 @@ public class LogJobListener(IServiceScopeFactory serviceScopeFactory, ILogger<Lo
             RecordDate = DateTimeOffset.Now.DateTime
         };
 
-        await ExecuteDal<IMetricsData>(d => d.AddCocurentQueueItem(item));
+        await ExecuteDal<IMetricsData>(d => d.AddConcurrentQueueItem(item));
     }
 
     private async Task FillAnomaly(DbJobInstanceLog item)

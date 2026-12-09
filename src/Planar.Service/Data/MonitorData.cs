@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Planar.Service.Data;
@@ -40,13 +41,13 @@ public interface IMonitorData : IBaseDataLayer, IMonitorDurationDataLayer, IEnti
 
     Task DeleteMonitorByJobId(string group, string name);
 
-    Task DeleteMonitorCounterByJobId(string jobId);
+    Task DeleteMonitorCounterByJobId(string jobId, CancellationToken cancellationToken);
 
-    Task DeleteMonitorCounterByMonitorId(int monitorId);
+    Task DeleteMonitorCounterByMonitorId(int monitorId, CancellationToken cancellationToken);
 
     Task<int> DeleteMonitorHook(string name);
 
-    Task DeleteOldMonitorMutes();
+    Task DeleteOldMonitorMutes(CancellationToken cancellationToken = default);
 
     Task<IEnumerable<MonitorHook>> GetAllMonitorHooks();
 
@@ -54,7 +55,7 @@ public interface IMonitorData : IBaseDataLayer, IMonitorDurationDataLayer, IEnti
 
     Task<MonitorAction?> GetMonitorAction(int eventId, string? jobName, string? jobGroup);
 
-    Task<IEnumerable<int>> GetMonitorActionIds();
+    Task<IEnumerable<int>> GetMonitorActionIds(CancellationToken cancellationToken);
 
     Task<IEnumerable<MonitorAction>> GetMonitorActions();
 
@@ -72,9 +73,9 @@ public interface IMonitorData : IBaseDataLayer, IMonitorDurationDataLayer, IEnti
 
     Task<int> GetMonitorCounter(string jobId, int monitorId, TimeSpan maxAlertsPeriod);
 
-    Task<IEnumerable<int>> GetMonitorCounterIds();
+    Task<IEnumerable<int>> GetMonitorCounterIds(CancellationToken cancellationToken);
 
-    Task<IEnumerable<string>> GetMonitorCounterJobIds();
+    Task<IEnumerable<string>> GetMonitorCounterJobIds(CancellationToken cancellationToken);
 
     Task<IEnumerable<MonitorCounter>> GetMonitorCounters(int limit);
 
@@ -96,9 +97,9 @@ public interface IMonitorData : IBaseDataLayer, IMonitorDurationDataLayer, IEnti
 
     Task<bool> IsMonitorMuted(string jobId, int monitorId);
 
-    Task ResetMonitorCounter(int delta);
+    Task ResetMonitorCounter(int delta, CancellationToken cancellationToken = default);
 
-    Task<int> SumEffectedRowsForJob(string jobId, DateTime since);
+    Task<int> SumEffectedRowsForJob(string jobId, DateTime since, CancellationToken cancellationToken = default);
 
     Task UnMute();
 
@@ -265,18 +266,18 @@ public class MonitorData(PlanarContext context) : BaseDataLayer(context)
         await _context.SaveChangesAsync();
     }
 
-    public async Task DeleteMonitorCounterByJobId(string jobId)
+    public async Task DeleteMonitorCounterByJobId(string jobId, CancellationToken cancellationToken)
     {
         await _context.MonitorCounters
             .Where(m => m.JobId == jobId)
-            .ExecuteDeleteAsync();
+            .ExecuteDeleteAsync(cancellationToken);
     }
 
-    public async Task DeleteMonitorCounterByMonitorId(int monitorId)
+    public async Task DeleteMonitorCounterByMonitorId(int monitorId, CancellationToken cancellationToken)
     {
         await _context.MonitorCounters
             .Where(m => m.MonitorId == monitorId)
-            .ExecuteDeleteAsync();
+            .ExecuteDeleteAsync(cancellationToken);
     }
 
     public async Task<int> DeleteMonitorHook(string name)
@@ -288,11 +289,11 @@ public class MonitorData(PlanarContext context) : BaseDataLayer(context)
         return result;
     }
 
-    public async Task DeleteOldMonitorMutes()
+    public async Task DeleteOldMonitorMutes(CancellationToken cancellationToken = default)
     {
         await _context.MonitorMutes
            .Where(m => m.DueDate <= DateTime.Now)
-           .ExecuteDeleteAsync();
+           .ExecuteDeleteAsync(cancellationToken);
     }
 
     public async Task<IEnumerable<MonitorHook>> GetAllMonitorHooks()
@@ -371,12 +372,12 @@ public class MonitorData(PlanarContext context) : BaseDataLayer(context)
         await _context.SaveChangesAsync();
     }
 
-    public async Task<IEnumerable<int>> GetMonitorActionIds()
+    public async Task<IEnumerable<int>> GetMonitorActionIds(CancellationToken cancellationToken)
     {
         var count = await _context.MonitorActions
             .AsNoTracking()
             .Select(m => m.Id)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         return count;
     }
@@ -541,24 +542,24 @@ public class MonitorData(PlanarContext context) : BaseDataLayer(context)
         return count;
     }
 
-    public async Task<IEnumerable<int>> GetMonitorCounterIds()
+    public async Task<IEnumerable<int>> GetMonitorCounterIds(CancellationToken cancellationToken)
     {
         var result = await _context.MonitorCounters
             .AsNoTracking()
             .Select(m => m.MonitorId)
             .Distinct()
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         return result;
     }
 
-    public async Task<IEnumerable<string>> GetMonitorCounterJobIds()
+    public async Task<IEnumerable<string>> GetMonitorCounterJobIds(CancellationToken cancellationToken)
     {
         var result = await _context.MonitorCounters
             .AsNoTracking()
             .Select(m => m.JobId)
             .Distinct()
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         return result;
     }
@@ -685,23 +686,23 @@ public class MonitorData(PlanarContext context) : BaseDataLayer(context)
         return result;
     }
 
-    public async Task ResetMonitorCounter(int delta)
+    public async Task ResetMonitorCounter(int delta, CancellationToken cancellationToken = default)
     {
         var referenceDate = DateTime.Now.AddMinutes(-delta);
         await _context.MonitorCounters
             .Where(m => m.LastUpdate < referenceDate)
             .ExecuteUpdateAsync(u => u
                 .SetProperty(p => p.Counter, 0)
-                .SetProperty(p => p.LastUpdate, DateTime.Now));
+                .SetProperty(p => p.LastUpdate, DateTime.Now), cancellationToken);
     }
 
-    public async Task<int> SumEffectedRowsForJob(string jobId, DateTime since)
+    public async Task<int> SumEffectedRowsForJob(string jobId, DateTime since, CancellationToken cancellationToken = default)
     {
         var result = await _context.JobInstanceLogs
             .AsNoTracking()
             .Where(l => l.JobId == jobId && l.StartDate >= since)
             .Select(l => l.EffectedRows.GetValueOrDefault())
-            .SumAsync();
+            .SumAsync(cancellationToken);
 
         return result;
     }

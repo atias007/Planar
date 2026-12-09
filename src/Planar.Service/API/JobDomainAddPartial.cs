@@ -20,6 +20,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Planar.Service.API;
@@ -116,15 +117,19 @@ public partial class JobDomain
         switch (value)
         {
             case "donothing":
-                builder.WithMisfireHandlingInstructionDoNothing();
+                builder.WithMisfireInstruction(CronTriggerMisfireInstruction.DoNothing);
                 break;
 
             case "fireandproceed":
-                builder.WithMisfireHandlingInstructionFireAndProceed();
+                builder.WithMisfireInstruction(CronTriggerMisfireInstruction.FireAndProceed);
                 break;
 
             case "ignoremisfires":
-                builder.WithMisfireHandlingInstructionIgnoreMisfires();
+                builder.WithMisfireInstruction(CronTriggerMisfireInstruction.IgnoreMisfires);
+                break;
+
+            case "auto":
+                builder.WithMisfireInstruction(CronTriggerMisfireInstruction.SmartPolicy);
                 break;
 
             default:
@@ -145,7 +150,8 @@ public partial class JobDomain
     private static IJobDetail BuildJobDetails(SetJobDynamicRequest request, JobKey jobKey)
     {
         var jobType = GetJobType(request);
-        var jobBuilder = JobBuilder.Create(jobType)
+        var jobBuilder = JobBuilder.Create()
+            .OfType(jobType)
             .WithIdentity(jobKey)
             .WithDescription(request.Description)
             .RequestRecovery();
@@ -181,30 +187,33 @@ public partial class JobDomain
             switch (value)
             {
                 case "firenow":
-                    builder.WithMisfireHandlingInstructionFireNow();
+                    builder.WithMisfireInstruction(SimpleTriggerMisfireInstruction.FireNow);
                     break;
 
                 case "ignoremisfires":
-                    builder.WithMisfireHandlingInstructionIgnoreMisfires();
+                    builder.WithMisfireInstruction(SimpleTriggerMisfireInstruction.IgnoreMisfires);
                     break;
 
                 case "nextwithexistingcount":
-                    builder.WithMisfireHandlingInstructionNextWithExistingCount();
+                    builder.WithMisfireInstruction(SimpleTriggerMisfireInstruction.NextWithExistingCount);
                     break;
 
                 case "nextwithremainingcount":
-                    builder.WithMisfireHandlingInstructionNextWithRemainingCount();
+                    builder.WithMisfireInstruction(SimpleTriggerMisfireInstruction.NextWithRemainingCount);
                     break;
 
                 case "nowwithexistingcount":
-                    builder.WithMisfireHandlingInstructionNowWithExistingCount();
+                    builder.WithMisfireInstruction(SimpleTriggerMisfireInstruction.NowWithExistingCount);
                     break;
 
                 case "nowwithremainingcount":
-                    builder.WithMisfireHandlingInstructionNowWithRemainingCount();
+                    builder.WithMisfireInstruction(SimpleTriggerMisfireInstruction.NowWithRemainingCount);
                     break;
 
                 case "auto":
+                    builder.WithMisfireInstruction(SimpleTriggerMisfireInstruction.SmartPolicy);
+                    break;
+
                 default:
                     break;
             }
@@ -275,7 +284,7 @@ public partial class JobDomain
         return id ?? string.Empty;
     }
 
-    private static TriggerBuilder GetBaseTriggerBuilder(BaseTrigger jobTrigger, string jobId)
+    private static TriggerBuilder<IJob> GetBaseTriggerBuilder(BaseTrigger jobTrigger, string jobId)
     {
         var id =
             string.IsNullOrEmpty(jobTrigger.Id) ?
@@ -295,7 +304,7 @@ public partial class JobDomain
         // Calendar
         if (jobTrigger.Calendar.HasValue())
         {
-            the_trigger = the_trigger.ModifiedByCalendar(jobTrigger.Calendar);
+            the_trigger = the_trigger.WithCalendarName(jobTrigger.Calendar);
         }
 
         // Data
@@ -303,7 +312,8 @@ public partial class JobDomain
 
         if (jobTrigger.TriggerData.Count > 0)
         {
-            the_trigger = the_trigger.UsingJobData(new JobDataMap(jobTrigger.TriggerData));
+            var dictionary = jobTrigger.TriggerData.ToDictionary(item => item.Key, item => (object?)item.Value);
+            the_trigger = the_trigger.UsingJobData(new JobDataMap(dictionary));
         }
 
         // Data --> TriggerId
@@ -330,7 +340,8 @@ public partial class JobDomain
 
         if (!string.IsNullOrWhiteSpace(jobTrigger.PreferredNode))
         {
-            the_trigger = the_trigger.WithPreferredNode(jobTrigger.PreferredNode);
+            var node = PreferredNode.For(jobTrigger.PreferredNode);
+            the_trigger = the_trigger.WithPreferredNode(node);
         }
 
         return the_trigger;
@@ -452,7 +463,7 @@ public partial class JobDomain
         });
     }
 
-    private static JobKey ValidateJobMetadata(SetJobRequest metadata, IScheduler scheduler)
+    private static async Task<JobKey> ValidateJobMetadata(SetJobRequest metadata, IScheduler scheduler)
     {
         metadata.JobData ??= [];
         metadata.SimpleTriggers ??= [];
@@ -537,7 +548,7 @@ public partial class JobDomain
             throw new RestValidationException("durable", $"job without any trigger must be durable. set the durable property to true or add at least one trigger");
         }
 
-        ValidateTriggerMetadata(metadata, scheduler);
+        await ValidateTriggerMetadata(metadata, scheduler);
 
         var jobKey =
             JobKeyHelper.GetJobKey(metadata) ??
@@ -615,9 +626,9 @@ public partial class JobDomain
         }
     }
 
-    private static void ValidateTriggerCalendar(TriggerPool pool, IScheduler scheduler)
+    private static async Task ValidateTriggerCalendar(TriggerPool pool, IScheduler scheduler)
     {
-        var calendars = scheduler.GetCalendarNames().Result;
+        var calendars = await scheduler.GetCalendarNames();
 
         foreach (var t in pool.Triggers)
         {
@@ -662,7 +673,7 @@ public partial class JobDomain
         });
     }
 
-    private static void ValidateTriggerMetadata(ITriggersContainer container, IScheduler scheduler)
+    private static async Task ValidateTriggerMetadata(ITriggersContainer container, IScheduler scheduler)
     {
         var pool = new TriggerPool(container);
         TrimTriggerProperties(container);
@@ -678,7 +689,7 @@ public partial class JobDomain
         ValidateTriggerStartEnd(container);
         ValidateCronExpression(container);
         ValidateTriggerMisfireBehavior(container);
-        ValidateTriggerCalendar(pool, scheduler);
+        await ValidateTriggerCalendar(pool, scheduler);
         ValidateTriggerPreferredNode(pool);
     }
 
@@ -802,7 +813,7 @@ public partial class JobDomain
         var properties = await ValidateRequestProperties(request);
         ValidateGlobalConfigKeys(request);
         var scheduler = await GetScheduler();
-        var jobKey = ValidateJobMetadata(request, scheduler);
+        var jobKey = await ValidateJobMetadata(request, scheduler);
         await ValidateJobNotExists(jobKey);
 
         // Create Job (JobType+Concurrent, JobGroup, JobName, Description, Durable)
@@ -829,7 +840,7 @@ public partial class JobDomain
         try
         {
             // Schedule Job
-            await scheduler.ScheduleJob(job, triggers, true);
+            await scheduler.ScheduleJob(job, triggers, ScheduleJobOptions.Replacing);
         }
         catch (Exception ex)
         {
@@ -850,7 +861,7 @@ public partial class JobDomain
     {
         await using var scope = ServiceProvider.CreateAsyncScope();
         var dataLayer = scope.ServiceProvider.GetRequiredService<IJobData>();
-        await dataLayer.DeleteJobProperty(id);
+        await dataLayer.DeleteJobProperty(id, CancellationToken.None);
     }
 
     private static async Task<JobProperty> GetAndValidateJobProperty(SetJobDynamicRequest request, IJobDetail job, string id, object? properties)

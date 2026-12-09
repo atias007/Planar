@@ -4,11 +4,10 @@ using Planar.Common.Helpers;
 using Quartz;
 using System;
 using System.Threading.Tasks;
-using static Quartz.MisfireInstruction;
 
 namespace Planar.Service.MapperProfiles;
 
-internal static class MapperExtentions
+internal static class MapperExtensions
 {
     public static async Task<SimpleTriggerDetails> MapSimpleTriggerDetails(this IMapper mapper, ISimpleTrigger simpleTrigger, IScheduler scheduler)
     {

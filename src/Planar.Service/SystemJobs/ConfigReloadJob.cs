@@ -9,9 +9,9 @@ namespace Planar.Service.SystemJobs;
 
 internal class ConfigReloadJob(IServiceScopeFactory scopeFactory, ILogger<ConfigReloadJob> logger) : SystemJob, IJob
 {
-    public async Task Execute(IJobExecutionContext context)
+    public async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
-        await SafeDoWork(context);
+        await SafeDoWork(context, cancellationToken);
     }
 
     public static async Task Schedule(ISchedulerFactory schedulerFactory, CancellationToken stoppingToken = default)
@@ -21,11 +21,11 @@ internal class ConfigReloadJob(IServiceScopeFactory scopeFactory, ILogger<Config
         await ScheduleLowPriority<ConfigReloadJob>(scheduler, description, "0 0/20 * * * ?", stoppingToken: stoppingToken);
     }
 
-    private async Task SafeDoWork(IJobExecutionContext context)
+    private async Task SafeDoWork(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         try
         {
-            await DoWork();
+            await DoWork(cancellationToken);
             SafeSetLastRun(context, logger);
         }
         catch
@@ -34,10 +34,10 @@ internal class ConfigReloadJob(IServiceScopeFactory scopeFactory, ILogger<Config
         }
     }
 
-    private async Task DoWork()
+    private async Task DoWork(CancellationToken cancellationToken = default)
     {
         using var scope = scopeFactory.CreateScope();
         var configDomain = scope.ServiceProvider.GetRequiredService<ConfigDomain>();
-        await configDomain.FlushWithReloadExternalSourceUrl();
+        await configDomain.FlushWithReloadExternalSourceUrl(cancellationToken);
     }
 }

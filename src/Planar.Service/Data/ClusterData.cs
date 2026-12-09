@@ -2,6 +2,7 @@
 using Planar.Service.Model;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Planar.Service.Data;
@@ -12,7 +13,7 @@ public interface IClusterData : IBaseDataLayer
 
     Task<ClusterNode?> GetClusterNode(ClusterNode item);
 
-    Task<List<ClusterNode>> GetClusterNodes();
+    Task<List<ClusterNode>> GetClusterNodes(CancellationToken cancellationToken = default);
 
     Task RemoveClusterNode(ClusterNode item);
 
@@ -34,9 +35,9 @@ public class ClusterData(PlanarContext context) : BaseDataLayer(context)
         return await _context.ClusterNodes.FirstOrDefaultAsync(c => c.Server == item.Server && c.Port == item.Port);
     }
 
-    public async Task<List<ClusterNode>> GetClusterNodes()
+    public async Task<List<ClusterNode>> GetClusterNodes(CancellationToken cancellationToken = default)
     {
-        return await _context.ClusterNodes.ToListAsync();
+        return await _context.ClusterNodes.ToListAsync(cancellationToken);
     }
 
     public async Task AddClusterNode(ClusterNode item)

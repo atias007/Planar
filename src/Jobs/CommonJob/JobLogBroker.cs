@@ -305,7 +305,6 @@ public sealed class JobLogBroker : IDisposable
                 Description = context.Trigger.Description,
                 EndTime = context.Trigger.EndTimeUtc,
                 FinalFireTime = context.Trigger.FinalFireTimeUtc,
-                HasMillisecondPrecision = context.Trigger.HasMillisecondPrecision,
                 Key = new Key
                 {
                     Name = context.Trigger.Key.Name,

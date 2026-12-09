@@ -29,7 +29,7 @@ public static class ValidationUtil
         if (string.IsNullOrWhiteSpace(expression)) { return false; }
         try
         {
-            CronExpression.ValidateExpression(expression);
+            _ = new CronExpression(expression);
             return true;
         }
         catch

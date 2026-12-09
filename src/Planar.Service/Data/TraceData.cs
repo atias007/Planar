@@ -6,13 +6,14 @@ using Planar.Service.Model.DataObjects;
 using System;
 using System.Data;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Planar.Service.Data;
 
 public interface ITraceData : IBaseDataLayer
 {
-    Task<int> ClearTraceTable(int overDays, int batchSize);
+    Task<int> ClearTraceTable(int overDays, int batchSize, CancellationToken cancellationToken);
 
     Task<PagingResponse<LogDetails>> GetTrace(GetTraceRequest request);
 
@@ -31,14 +32,14 @@ public interface ITraceData : IBaseDataLayer
 
 public class TraceDataSqlServer(PlanarContext context) : BaseDataLayer(context), ITraceData
 {
-    public async Task<int> ClearTraceTable(int overDays, int batchSize)
+    public async Task<int> ClearTraceTable(int overDays, int batchSize, CancellationToken cancellationToken)
     {
         var referenceDate = DateTime.Now.Date.AddDays(-overDays);
         var result = await _context.Traces
             .Where(l => l.TimeStamp < referenceDate)
             .OrderBy(l => l.Id)
             .Take(batchSize)
-            .ExecuteDeleteAsync();
+            .ExecuteDeleteAsync(cancellationToken);
 
         return result;
     }
@@ -171,14 +172,14 @@ public class TraceDataSqlServer(PlanarContext context) : BaseDataLayer(context),
 
 public class TraceDataSqlite(PlanarTraceContext context) : BaseTraceDataLayer(context), ITraceData
 {
-    public async Task<int> ClearTraceTable(int overDays, int batchSize)
+    public async Task<int> ClearTraceTable(int overDays, int batchSize, CancellationToken cancellationToken)
     {
         var referenceDate = DateTime.Now.Date.AddDays(-overDays);
         var result = await _context.Traces
             .Where(l => l.TimeStamp < referenceDate)
             .OrderBy(l => l.Id)
             .Take(batchSize)
-            .ExecuteDeleteAsync();
+            .ExecuteDeleteAsync(cancellationToken);
 
         return result;
     }

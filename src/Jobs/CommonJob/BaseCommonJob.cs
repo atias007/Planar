@@ -223,7 +223,7 @@ where TProperties : class, IJobProperties, new()
     public TProperties Properties { get; private set; } = new();
     protected CancellationToken ExecutionCancellationToken => _executionTokenSource?.Token ?? default;
 
-    public abstract Task Execute(IJobExecutionContext context);
+    public abstract ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default);
 
     protected static string? ValidateConnectionName(string? name)
     {

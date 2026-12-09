@@ -15,7 +15,10 @@ using Quartz;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using ClusterNode = Planar.Service.Model.ClusterNode;
+using RetryPolicy = Polly.Retry.RetryPolicy;
 
 namespace Planar.Service.General;
 
@@ -51,12 +54,12 @@ public class ClusterUtil(IServiceScopeFactory serviceScope, ILogger<ClusterUtil>
         }
     }
 
-    public async Task<IEnumerable<ClusterNode>> GetAllNodes()
+    public async Task<IEnumerable<ClusterNode>> GetAllNodes(CancellationToken cancellationToken = default)
     {
         await using var scope = serviceScope.CreateAsyncScope();
         var dal = scope.ServiceProvider.GetRequiredService<IClusterData>();
         var tempNode = GetCurrentClusterNode();
-        var result = await dal.GetClusterNodes();
+        var result = await dal.GetClusterNodes(cancellationToken);
         var currentNode = result.Find(n => string.Equals(n.Server, tempNode.Server, StringComparison.CurrentCultureIgnoreCase) && n.Port == tempNode.Port);
         if (currentNode != null)
         {
@@ -66,9 +69,9 @@ public class ClusterUtil(IServiceScopeFactory serviceScope, ILogger<ClusterUtil>
         return result;
     }
 
-    public async Task ValidateJobFileExists(string filename)
+    public async Task ValidateJobFileExists(string filename, CancellationToken cancellationToken = default)
     {
-        var nodes = await GetAllNodes();
+        var nodes = await GetAllNodes(cancellationToken);
         foreach (var node in nodes)
         {
             if (node.IsCurrentNode) { continue; }
@@ -108,10 +111,10 @@ public class ClusterUtil(IServiceScopeFactory serviceScope, ILogger<ClusterUtil>
         }
     }
 
-    public async Task HealthCheckWithUpdate()
+    public async Task HealthCheckWithUpdate(CancellationToken cancellationToken = default)
     {
-        var nodes = await GetAllNodes();
-        await RegisterCurrentNodeIfNotExists(nodes);
+        var nodes = await GetAllNodes(cancellationToken);
+        await RegisterCurrentNodeIfNotExists(nodes, cancellationToken);
 
         foreach (var node in nodes)
         {
@@ -441,16 +444,16 @@ public class ClusterUtil(IServiceScopeFactory serviceScope, ILogger<ClusterUtil>
         return false;
     }
 
-    public async Task<bool> StopRunningJob(string instanceId)
+    public async Task<bool> StopRunningJob(string instanceId, CancellationToken cancellationToken = default)
     {
-        var nodes = await GetAllNodes();
+        var nodes = await GetAllNodes(cancellationToken);
         foreach (var node in nodes)
         {
             if (node.IsCurrentNode) { continue; }
 
             try
             {
-                var isCanceled = await _asyncRetry.ExecuteAsync(() => CallCancelRunningJob(node, instanceId));
+                var isCanceled = await _asyncRetry.ExecuteAsync(() => CallCancelRunningJob(node, instanceId, cancellationToken));
 
                 if (isCanceled) { return true; }
             }
@@ -486,24 +489,24 @@ public class ClusterUtil(IServiceScopeFactory serviceScope, ILogger<ClusterUtil>
         return result;
     }
 
-    public async Task<List<PersistanceRunningJobsInfo>> GetPersistanceRunningJobsInfo()
+    public async Task<List<PersistanceRunningJobsInfo>> GetPersistenceRunningJobsInfo(CancellationToken cancellationToken = default)
     {
         var result = new List<PersistanceRunningJobsInfo>();
-        var nodes = await GetAllNodes();
+        var nodes = await GetAllNodes(cancellationToken);
         foreach (var node in nodes)
         {
             if (node.IsCurrentNode) { continue; }
 
             try
             {
-                var items = await _asyncRetry.ExecuteAsync(() => CallGetPersistanceRunningJobInfo(node));
+                var items = await _asyncRetry.ExecuteAsync(() => CallGetPersistenceRunningJobInfo(node, cancellationToken));
 
                 var mapItems = items.RunningJobs.Select(i => PersistanceRunningJobsInfo.Parse(i));
                 result.AddRange(mapItems);
             }
             catch (RpcException ex)
             {
-                _logger.LogError(ex, "fail to get persistance running jobs info at remote cluster node {Server}:{Port}", node.Server, node.ClusterPort);
+                _logger.LogError(ex, "fail to get persistence running jobs info at remote cluster node {Server}:{Port}", node.Server, node.ClusterPort);
             }
         }
 
@@ -666,18 +669,18 @@ public class ClusterUtil(IServiceScopeFactory serviceScope, ILogger<ClusterUtil>
         return result.Exists;
     }
 
-    private static async Task<bool> CallCancelRunningJob(ClusterNode node, string instanceId)
+    private static async Task<bool> CallCancelRunningJob(ClusterNode node, string instanceId, CancellationToken cancellationToken)
     {
         var client = GetClient(node);
         var request = new GetRunningJobRequest { InstanceId = instanceId };
-        var result = await client.CancelRunningJobAsync(request, deadline: GrpcDeadLine);
+        var result = await client.CancelRunningJobAsync(request, deadline: GrpcDeadLine, cancellationToken: cancellationToken);
         return result.IsCanceled;
     }
 
-    private static async Task<PersistanceRunningJobInfoReply> CallGetPersistanceRunningJobInfo(ClusterNode node)
+    private static async Task<PersistanceRunningJobInfoReply> CallGetPersistenceRunningJobInfo(ClusterNode node, CancellationToken cancellationToken)
     {
         var client = GetClient(node);
-        var result = await client.GetPersistanceRunningJobInfoAsync(new Empty(), deadline: GrpcDeadLine);
+        var result = await client.GetPersistanceRunningJobInfoAsync(new Empty(), deadline: GrpcDeadLine, cancellationToken: cancellationToken);
         return result;
     }
 
@@ -734,9 +737,9 @@ public class ClusterUtil(IServiceScopeFactory serviceScope, ILogger<ClusterUtil>
         return result;
     }
 
-    private async Task RegisterCurrentNodeIfNotExists(IEnumerable<ClusterNode> allNodes)
+    private async Task RegisterCurrentNodeIfNotExists(IEnumerable<ClusterNode> allNodes, CancellationToken cancellationToken)
     {
-        if (!allNodes.Any(n => n.IsCurrentNode) && await _schedulerUtil.IsHealthyAsync())
+        if (!allNodes.Any(n => n.IsCurrentNode) && await _schedulerUtil.IsHealthyAsync(cancellationToken))
         {
             var currentNode = new ClusterNode
             {
@@ -744,7 +747,7 @@ public class ClusterUtil(IServiceScopeFactory serviceScope, ILogger<ClusterUtil>
                 Port = AppSettings.General.ApiPort,
                 ClusterPort = AppSettings.Cluster.Port,
                 JoinDate = DateTime.Now,
-                InstanceId = await _schedulerUtil.SchedulerInstanceId(),
+                InstanceId = await _schedulerUtil.SchedulerInstanceId(cancellationToken),
                 HealthCheckDate = DateTime.Now,
             };
 

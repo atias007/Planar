@@ -1,9 +1,11 @@
 ﻿using CommonJob;
+using Mapster;
 using Microsoft.Extensions.Logging;
 using Planar.API.Common.Entities;
 using Planar.Common;
 using Planar.Common.Exceptions;
 using Planar.Common.Helpers;
+using Planar.Hooks.General;
 using Planar.Service.API.Helpers;
 using Planar.Service.Exceptions;
 using Planar.Service.Model.DataObjects;
@@ -22,9 +24,9 @@ public class SchedulerUtil(ISchedulerFactory schedulerFactory, SchedulerHealthCh
 
     public bool IsHalted { get; private set; }
 
-    internal async Task<string> SchedulerInstanceId()
+    internal async Task<string> SchedulerInstanceId(CancellationToken cancellationToken = default)
     {
-        var scheduler = await schedulerFactory.GetScheduler();
+        var scheduler = await schedulerFactory.GetScheduler(cancellationToken);
         return scheduler.SchedulerInstanceId;
     }
 
@@ -56,19 +58,19 @@ public class SchedulerUtil(ISchedulerFactory schedulerFactory, SchedulerHealthCh
         return trigger;
     }
 
-    public async Task<bool> IsHealthyAsync()
+    public async Task<bool> IsHealthyAsync(CancellationToken cancellationToken = default)
     {
         try
         {
             // Check if the scheduler is not started and running
-            if (!await IsSchedulerRunning()) { return false; }
+            if (!await IsSchedulerRunning(cancellationToken)) { return false; }
 
             // Check if the last run was within a reasonable time frame (e.g., 5 minutes)
             var timeSinceLastRun = DateTimeOffset.UtcNow - schedulerHealthCheckUtil.LastRun;
             if (timeSinceLastRun.TotalMinutes < 5) { return true; }
 
             // health check job not running for long time & there is enough avaliable threads to run job
-            var running = await CountRunningJobs();
+            var running = await CountRunningJobs(cancellationToken);
             var maxConcurrency = AppSettings.General.MaxConcurrency;
             if (running < maxConcurrency) { return false; }
             return true;
@@ -85,41 +87,58 @@ public class SchedulerUtil(ISchedulerFactory schedulerFactory, SchedulerHealthCh
         if (!await IsHealthyAsync())
         {
             var scheduler = await schedulerFactory.GetScheduler();
+            logger?.LogError("HealthCheck fail. Scheduler status is {Status}", scheduler.Status);
 
-            logger?.LogError("HealthCheck fail. IsShutdown={IsShutdown}, InStandbyMode={InStandbyMode}, IsStarted={IsStarted}",
-                scheduler.IsShutdown, scheduler.InStandbyMode, scheduler.IsStarted);
-
-            throw new PlanarException("scheduler is not running");
+            throw new PlanarException($"scheduler is not running. In {scheduler.Status} status");
         }
     }
 
-    public async Task<bool> IsSchedulerRunning()
+    public async Task<bool> IsSchedulerRunning(CancellationToken cancellationToken = default)
     {
-        var scheduler = await schedulerFactory.GetScheduler();
-        return !scheduler.IsShutdown && !scheduler.InStandbyMode && scheduler.IsStarted;
+        var scheduler = await schedulerFactory.GetScheduler(cancellationToken);
+        return scheduler.Status == SchedulerStatus.Running;
     }
 
     public async Task<bool> IsJobRunning(JobKey jobKey, CancellationToken cancellationToken = default)
     {
         var scheduler = await schedulerFactory.GetScheduler(cancellationToken);
-        var allRunning = await scheduler.GetCurrentlyExecutingJobs(cancellationToken);
-        var result = allRunning.AsQueryable().Any(c => KeyHelper.Equals(c.JobDetail.Key, jobKey));
-        return result;
+        var filter = new FireInstanceQuery
+        {
+            Job = jobKey,
+            IncludeTotalCount = true,
+            Take = 0
+        };
+
+        var allRunning = await scheduler.QueryFireInstances(filter, cancellationToken);
+        return allRunning.TotalCount > 0;
     }
 
     public async Task<bool> IsTriggerRunning(TriggerKey triggerKey, CancellationToken cancellationToken = default)
     {
         var scheduler = await schedulerFactory.GetScheduler(cancellationToken);
-        var allRunning = await scheduler.GetCurrentlyExecutingJobs(cancellationToken);
-        var result = allRunning.AsQueryable().Any(c => c.Trigger.Key.Equals(triggerKey));
-        return result;
+        var filter = new FireInstanceQuery
+        {
+            TriggerName = NameMatcher<TriggerKey>.NameEquals(triggerKey.Name),
+            TriggerGroup = GroupMatcher<TriggerKey>.GroupEquals(triggerKey.Group),
+            IncludeTotalCount = true,
+            Take = 0
+        };
+
+        var allRunning = await scheduler.QueryFireInstances(filter, cancellationToken);
+        return allRunning.TotalCount > 0;
     }
 
     public async Task<int> CountRunningJobs(CancellationToken cancellationToken = default)
     {
         var scheduler = await schedulerFactory.GetScheduler(cancellationToken);
-        var jobs = await scheduler.GetCurrentlyExecutingJobs(cancellationToken);
-        return jobs.Count;
+        var filter = new FireInstanceQuery
+        {
+            IncludeTotalCount = true,
+            Take = 0
+        };
+
+        var jobs = await scheduler.QueryFireInstances(filter, cancellationToken);
+        return jobs.TotalCount ?? 0;
     }
 
     public async Task<RunningJobDetails?> GetRunningJob(string instanceId, CancellationToken cancellationToken = default)
@@ -138,9 +157,14 @@ public class SchedulerUtil(ISchedulerFactory schedulerFactory, SchedulerHealthCh
     {
         var result = new List<RunningJobDetails>();
         var scheduler = await schedulerFactory.GetScheduler(cancellationToken);
-        var jobs = await scheduler.GetCurrentlyExecutingJobs(cancellationToken);
+        var filter = new FireInstanceQuery
+        {
+            IncludeTotalCount = true,
+            Take = PagedQuery.All
+        };
+        var jobs = await scheduler.QueryFireInstances(filter, cancellationToken);
 
-        foreach (var context in jobs)
+        foreach (var fi in jobs.Items)
         {
             var details = new RunningJobDetails();
             MapJobRowDetails(context.JobDetail, details);
@@ -253,7 +277,7 @@ public class SchedulerUtil(ISchedulerFactory schedulerFactory, SchedulerHealthCh
         return result;
     }
 
-    public static JobBasicDetails MapJobRowDetails(IJobDetail source)
+    public static JobBasicDetails MapJobRowDetails(firein source)
     {
         var result = new JobBasicDetails();
         MapJobRowDetails(source, result);
@@ -277,7 +301,7 @@ public class SchedulerUtil(ISchedulerFactory schedulerFactory, SchedulerHealthCh
             return system;
         }
 
-        return GetJobTypeName(source.JobType);
+        return GetJobTypeName(source.JobType.Type);
     }
 
     public static string GetJobTypeName(Type type)

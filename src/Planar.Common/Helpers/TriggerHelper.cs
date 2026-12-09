@@ -45,8 +45,8 @@ public static class TriggerHelper
     public static TimeSpan? GetTimeout(ITrigger? trigger)
     {
         if (trigger == null) { return null; }
-        if (!trigger.JobDataMap.TryGetValue(Consts.TriggerTimeout, out var objTiks)) { return null; }
-        var strTicks = PlanarConvert.ToString(objTiks);
+        if (!trigger.JobDataMap.TryGetValue(Consts.TriggerTimeout, out var objTicks)) { return null; }
+        var strTicks = PlanarConvert.ToString(objTicks);
         if (string.IsNullOrEmpty(strTicks)) { return null; }
         if (!long.TryParse(strTicks, out var lngTicks)) { return null; }
         var ts = TimeSpan.FromTicks(lngTicks);
@@ -81,7 +81,7 @@ public static class TriggerHelper
 
     public static bool HasRetry(ITrigger trigger)
     {
-        var result = trigger.JobDataMap.Contains(Consts.RetrySpan);
+        var result = trigger.JobDataMap.ContainsKey(Consts.RetrySpan);
         return result;
     }
 

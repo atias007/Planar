@@ -25,11 +25,11 @@ internal class CircuitBreakerJob(
         await Schedule<CircuitBreakerJob>(scheduler, description, stoppingToken: stoppingToken);
     }
 
-    public async Task Execute(IJobExecutionContext context)
+    public async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         try
         {
-            await DoWork(context);
+            await DoWork(context, cancellationToken);
         }
         catch (Exception ex)
         {
@@ -56,7 +56,7 @@ internal class CircuitBreakerJob(
         }
     }
 
-    private async Task DoWork(IJobExecutionContext context)
+    private async Task DoWork(IJobExecutionContext context, CancellationToken cancellationToken)
     {
         // Get resume type
         var resumeTypeText = context.Trigger.JobDataMap.GetString(AutoResumeJobUtil.ResumeType);
@@ -68,12 +68,12 @@ internal class CircuitBreakerJob(
         if (string.IsNullOrWhiteSpace(jobKeyName)) { return; }
         if (string.IsNullOrWhiteSpace(jobKeyGroup)) { return; }
         var jobKey = new JobKey(jobKeyName, jobKeyGroup);
-        var scheduler = await schedulerFactory.GetScheduler(context.CancellationToken);
+        var scheduler = await schedulerFactory.GetScheduler(cancellationToken);
 
         // Resume job (in case of auto resume)
         if (resumeType == AutoResumeTypes.AutoResume)
         {
-            await scheduler.ResumeJob(jobKey, context.CancellationToken);
+            await scheduler.ResumeJob(jobKey, cancellationToken);
             AuditJobSafe(jobKey, "auto resume job");
             return;
         }
@@ -88,7 +88,7 @@ internal class CircuitBreakerJob(
         if (triggerNames.Length == 0) { return; }
 
         // 2. Get current job triggers
-        var triggers = await scheduler.GetTriggersOfJob(jobKey, context.CancellationToken);
+        var triggers = await scheduler.GetTriggersOfJob(jobKey, cancellationToken);
 
         // 3. Resume triggers
         foreach (var name in triggerNames)
@@ -97,10 +97,10 @@ internal class CircuitBreakerJob(
             if (trigger == null) { continue; }
 
             var triggerKey = new TriggerKey(name, triggerGroup);
-            var state = await scheduler.GetTriggerState(triggerKey, context.CancellationToken);
+            var state = await scheduler.GetTriggerState(triggerKey, cancellationToken);
             if (TriggerHelper.IsActiveState(state)) { continue; }
 
-            await scheduler.ResumeTrigger(triggerKey, context.CancellationToken);
+            await scheduler.ResumeTrigger(triggerKey, cancellationToken);
         }
 
         AuditJobSafe(jobKey, "auto resume job after circuit breaker reset");

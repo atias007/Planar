@@ -16,7 +16,6 @@ namespace Planar.Job
 
         DateTimeOffset? EndTime { get; }
         DateTimeOffset? FinalFireTime { get; }
-        bool HasMillisecondPrecision { get; }
         IKey Key { get; }
         int Priority { get; }
         DateTimeOffset StartTime { get; }

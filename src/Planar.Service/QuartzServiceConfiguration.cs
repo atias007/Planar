@@ -3,7 +3,6 @@ using Planar.Common;
 using Planar.Service.Calendars;
 using Planar.Service.Listeners;
 using Quartz;
-using Quartz.Simpl;
 using System;
 
 namespace Planar.Service;

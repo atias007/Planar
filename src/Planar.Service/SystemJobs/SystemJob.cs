@@ -58,7 +58,7 @@ public abstract class SystemJob
         if (job != null) { return jobKey; }
         job = CreateJob<T>(jobKey, description);
         var triggers = new List<ITrigger>();
-        await scheduler.ScheduleJob(job, triggers, replace: true, stoppingToken);
+        await scheduler.ScheduleJob(job, triggers, ScheduleJobOptions.Replacing, stoppingToken);
 
         return jobKey;
     }
@@ -123,11 +123,11 @@ public abstract class SystemJob
         var trigger = TriggerBuilder.Create()
             .WithIdentity(jobKey.Name, jobKey.Group)
             .UsingJobData(Consts.TriggerId, triggerId)
-            .WithCronSchedule(cronexpr, b => b.WithMisfireHandlingInstructionFireAndProceed())
+            .WithCronSchedule(cronexpr, b => b.WithMisfireInstruction(CronTriggerMisfireInstruction.FireAndProceed))
             .WithPriority(priority)
             .Build();
 
-        await scheduler.ScheduleJob(job, [trigger], true, stoppingToken);
+        await scheduler.ScheduleJob(job, [trigger], ScheduleJobOptions.Replacing, stoppingToken);
 
         return jobKey;
     }

@@ -8,23 +8,24 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Planar.Service.Data;
 
 public interface IMetricsData : IBaseDataLayer
 {
-    Task AddCocurentQueueItem(ConcurrentQueue item);
+    Task AddConcurrentQueueItem(ConcurrentQueue item);
 
     Task<int> BuildJobStatistics();
 
-    Task<int> ClearStatisticsTables(int overDays);
+    Task<int> ClearStatisticsTables(int overDays, CancellationToken cancellationToken);
 
-    Task DeleteJobStatistic(JobDurationStatistic item);
+    Task DeleteJobStatistic(JobDurationStatistic item, CancellationToken cancellationToken);
 
-    Task DeleteJobStatistic(JobEffectedRowsStatistic item);
+    Task DeleteJobStatistic(JobEffectedRowsStatistic item, CancellationToken cancellationToken);
 
-    Task<int> FillJobCounters();
+    Task<int> FillJobCounters(CancellationToken cancellationToken = default);
 
     Task<JobCounters?> GetAllJobsCounters(DateTime? fromDate);
 
@@ -32,17 +33,17 @@ public interface IMetricsData : IBaseDataLayer
 
     Task<JobCounters?> GetJobCounters(string id);
 
-    Task<IEnumerable<JobDurationStatistic>> GetJobDurationStatistics();
+    Task<IEnumerable<JobDurationStatistic>> GetJobDurationStatistics(CancellationToken cancellationToken = default);
 
     IQueryable<JobDurationStatistic> GetJobDurationStatistics(string jobId);
 
-    Task<IEnumerable<string>> GetJobDurationStatisticsIds();
+    Task<IEnumerable<string>> GetJobDurationStatisticsIds(CancellationToken cancellationToken);
 
-    Task<IEnumerable<JobEffectedRowsStatistic>> GetJobEffectedRowsStatistics();
+    Task<IEnumerable<JobEffectedRowsStatistic>> GetJobEffectedRowsStatistics(CancellationToken cancellationToken);
 
     IQueryable<JobEffectedRowsStatistic> GetJobEffectedRowsStatistics(string jobId);
 
-    Task<IEnumerable<string>> GetJobEffectedRowsStatisticsIds();
+    Task<IEnumerable<string>> GetJobEffectedRowsStatisticsIds(CancellationToken cancellationToken);
 
     Task<int> GetMaxConcurrentExecution(MaxConcurrentExecutionRequest request);
 
@@ -50,7 +51,7 @@ public interface IMetricsData : IBaseDataLayer
 
     void SetAnomaly(IEnumerable<JobInstanceLog> logs);
 
-    Task<int> SetMaxConcurrentExecution();
+    Task<int> SetMaxConcurrentExecution(CancellationToken cancellationToken = default);
 }
 
 public class MetricsDataSqlite(PlanarContext context) : MetricsData(context), IMetricsData
@@ -64,16 +65,17 @@ public class MetricsDataSqlite(PlanarContext context) : MetricsData(context), IM
         return await DbConnection.ExecuteAsync(cmd);
     }
 
-    public async Task<int> FillJobCounters()
+    public async Task<int> FillJobCounters(CancellationToken cancellationToken = default)
     {
         var cmd = new CommandDefinition(
             commandText: SqliteResource.GetScript("FillJobCounters"),
-            commandType: CommandType.Text);
+            commandType: CommandType.Text,
+            cancellationToken: cancellationToken);
 
         return await DbConnection.ExecuteAsync(cmd);
     }
 
-    public async Task<int> SetMaxConcurrentExecution()
+    public async Task<int> SetMaxConcurrentExecution(CancellationToken cancellationToken = default)
     {
         var hour = DateTime.Now.Hour;
         var current = DateTime.Now.Date.AddHours(hour);
@@ -81,7 +83,8 @@ public class MetricsDataSqlite(PlanarContext context) : MetricsData(context), IM
         var cmd = new CommandDefinition(
             commandText: SqliteResource.GetScript("SetMaxConcurrentExecution"),
             parameters: new { current },
-            commandType: CommandType.Text);
+            commandType: CommandType.Text,
+            cancellationToken: cancellationToken);
 
         return await DbConnection.ExecuteAsync(cmd);
     }
@@ -98,20 +101,22 @@ public class MetricsDataSqlServer(PlanarContext context) : MetricsData(context),
         return await DbConnection.ExecuteAsync(cmd);
     }
 
-    public async Task<int> FillJobCounters()
+    public async Task<int> FillJobCounters(CancellationToken cancellationToken = default)
     {
         var cmd = new CommandDefinition(
             commandText: "Statistics.FillJobCounters",
-            commandType: CommandType.StoredProcedure);
+            commandType: CommandType.StoredProcedure,
+            cancellationToken: cancellationToken);
 
         return await DbConnection.ExecuteAsync(cmd);
     }
 
-    public async Task<int> SetMaxConcurrentExecution()
+    public async Task<int> SetMaxConcurrentExecution(CancellationToken cancellationToken = default)
     {
         var cmd = new CommandDefinition(
             commandText: "Statistics.SetMaxConcurrentExecution",
-            commandType: CommandType.StoredProcedure);
+            commandType: CommandType.StoredProcedure,
+            cancellationToken: cancellationToken);
 
         return await DbConnection.ExecuteAsync(cmd);
     }
@@ -119,39 +124,39 @@ public class MetricsDataSqlServer(PlanarContext context) : MetricsData(context),
 
 public class MetricsData(PlanarContext context) : BaseDataLayer(context)
 {
-    public async Task<int> ClearStatisticsTables(int overDays)
+    public async Task<int> ClearStatisticsTables(int overDays, CancellationToken cancellationToken)
     {
         var referenceDate = DateTime.Now.Date.AddDays(-overDays);
 
         var count = await _context.ConcurrentQueues
             .Where(l => l.RecordDate < referenceDate)
-            .ExecuteDeleteAsync();
+            .ExecuteDeleteAsync(cancellationToken);
 
         count += await _context.ConcurrentExecutions
             .Where(l => l.RecordDate < referenceDate)
-            .ExecuteDeleteAsync();
+            .ExecuteDeleteAsync(cancellationToken);
 
         return count;
     }
 
-    public async Task AddCocurentQueueItem(ConcurrentQueue item)
+    public async Task AddConcurrentQueueItem(ConcurrentQueue item)
     {
         _context.Add(item);
         await SaveChangesAsync();
     }
 
-    public async Task DeleteJobStatistic(JobDurationStatistic item)
+    public async Task DeleteJobStatistic(JobDurationStatistic item, CancellationToken cancellationToken)
     {
         await _context.JobDurationStatistics
             .Where(i => i.JobId == item.JobId)
-            .ExecuteDeleteAsync();
+            .ExecuteDeleteAsync(cancellationToken);
     }
 
-    public async Task DeleteJobStatistic(JobEffectedRowsStatistic item)
+    public async Task DeleteJobStatistic(JobEffectedRowsStatistic item, CancellationToken cancellationToken)
     {
         await _context.JobEffectedRowsStatistics
             .Where(i => i.JobId == item.JobId)
-            .ExecuteDeleteAsync();
+            .ExecuteDeleteAsync(cancellationToken);
     }
 
     public async Task<JobCounters?> GetAllJobsCounters(DateTime? fromDate)
@@ -214,19 +219,19 @@ public class MetricsData(PlanarContext context) : BaseDataLayer(context)
             .Where(job => job.JobId == jobId);
     }
 
-    public async Task<IEnumerable<JobDurationStatistic>> GetJobDurationStatistics()
+    public async Task<IEnumerable<JobDurationStatistic>> GetJobDurationStatistics(CancellationToken cancellationToken)
     {
         return await _context.JobDurationStatistics
             .AsNoTracking()
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
     }
 
-    public async Task<IEnumerable<string>> GetJobDurationStatisticsIds()
+    public async Task<IEnumerable<string>> GetJobDurationStatisticsIds(CancellationToken cancellationToken)
     {
         return await _context.JobDurationStatistics
             .AsNoTracking()
             .Select(j => j.JobId)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
     }
 
     public IQueryable<JobEffectedRowsStatistic> GetJobEffectedRowsStatistics(string jobId)
@@ -236,19 +241,19 @@ public class MetricsData(PlanarContext context) : BaseDataLayer(context)
             .Where(job => job.JobId == jobId);
     }
 
-    public async Task<IEnumerable<JobEffectedRowsStatistic>> GetJobEffectedRowsStatistics()
+    public async Task<IEnumerable<JobEffectedRowsStatistic>> GetJobEffectedRowsStatistics(CancellationToken cancellationToken)
     {
         return await _context.JobEffectedRowsStatistics
             .AsNoTracking()
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
     }
 
-    public async Task<IEnumerable<string>> GetJobEffectedRowsStatisticsIds()
+    public async Task<IEnumerable<string>> GetJobEffectedRowsStatisticsIds(CancellationToken cancellationToken)
     {
         return await _context.JobEffectedRowsStatistics
             .AsNoTracking()
             .Select(j => j.JobId)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<int> GetMaxConcurrentExecution(MaxConcurrentExecutionRequest request)
