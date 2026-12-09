@@ -7,7 +7,7 @@ public enum CheckStatus
     Success,
     CheckWarning,
     CheckError,
-    Exception
+    Exception,
 }
 
 public static class CheckStatusExtentions

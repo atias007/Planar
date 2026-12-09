@@ -24,7 +24,7 @@ internal partial class Job : BaseCheckJob
 
     partial void VetoQuery(InfluxQuery query);
 
-    partial void Finalize(FinaliyzeDetails<IEnumerable<InfluxQuery>> details);
+    partial void Finalize(FinalizeDetails<IEnumerable<InfluxQuery>> details);
 
     partial void OnFail<T>(T entity, Exception ex, int? retryCount) where T : BaseDefault, ICheckElement;
 

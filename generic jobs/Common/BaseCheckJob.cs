@@ -287,10 +287,10 @@ public abstract partial class BaseCheckJob : BaseJob
         HandleCheckExceptions();
     }
 
-    protected FinaliyzeDetails<T> GetFinalayzeDetails<T>(T data)
+    protected FinalizeDetails<T> GetFinalayzeDetails<T>(T data)
     {
         var success = ExceptionCount == 0 && _exceptions.IsEmpty;
-        var details = new FinaliyzeDetails<T>(data, this, success);
+        var details = new FinalizeDetails<T>(data, this, success);
         return details;
     }
 

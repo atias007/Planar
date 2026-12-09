@@ -120,7 +120,7 @@ internal static class RedisFactory
                     ConnectRetry = 3,
                     ConnectTimeout = 10000,
                     Ssl = Ssl,
-                    ServiceName = ServiceName
+                    ServiceName = ServiceName,
                 };
 
                 if (!string.IsNullOrWhiteSpace(User))

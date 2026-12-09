@@ -16,7 +16,7 @@ internal partial class Job : BaseCheckJob
 
     partial void VetoHost(Host host);
 
-    partial void Finalize(FinaliyzeDetails<IEnumerable<Folder>> details);
+    partial void Finalize(FinalizeDetails<IEnumerable<Folder>> details);
 
     partial void OnFail<T>(T entity, Exception ex, int? retryCount) where T : BaseDefault, ICheckElement;
 
@@ -78,7 +78,7 @@ internal partial class Job : BaseCheckJob
                 {
                     var clone = new Folder(rel)
                     {
-                        Host = host
+                        Host = host,
                     };
 
                     result.Add(clone);

@@ -25,7 +25,7 @@ internal partial class Job : BaseCheckJob
 
     partial void FillConnectionStrings(Dictionary<string, string> connectionStrings, IConfiguration configuration, string environment);
 
-    partial void Finalize(FinaliyzeDetails<IEnumerable<CheckQuery>> details);
+    partial void Finalize(FinalizeDetails<IEnumerable<CheckQuery>> details);
 
     partial void OnFail<T>(T entity, Exception ex, int? retryCount) where T : BaseDefault, ICheckElement;
 
@@ -85,7 +85,7 @@ internal partial class Job : BaseCheckJob
         using var connection = new SqlConnection(checkQuery.ConnectionString);
         using var cmd = new SqlCommand(checkQuery.Query, connection)
         {
-            CommandTimeout = (int)checkQuery.Timeout.TotalSeconds
+            CommandTimeout = (int)checkQuery.Timeout.TotalSeconds,
         };
 
         await connection.OpenAsync();

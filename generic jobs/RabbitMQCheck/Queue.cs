@@ -17,8 +17,3 @@ internal class Queue(IConfigurationSection section, Defaults defaults) : BaseDef
 
     public QueueResult Result { get; set; } = new();
 }
-
-internal class QueuesBundle(IConfigurationSection section, Defaults defaults) : Queue(section, defaults)
-{
-    public IEnumerable<string> Queues { get; set; } = section.GetSection("queues").Get<string[]>() ?? [];
-}

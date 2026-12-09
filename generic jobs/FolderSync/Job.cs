@@ -18,7 +18,7 @@ internal partial class Job : BaseCheckJob
 
     partial void VetoHost(Host host);
 
-    partial void Finalize(FinaliyzeDetails<IEnumerable<SyncFolder>> details);
+    partial void Finalize(FinalizeDetails<IEnumerable<SyncFolder>> details);
 
     partial void OnFail<T>(T entity, Exception ex, int? retryCount) where T : BaseDefault, ICheckElement;
 
@@ -93,7 +93,7 @@ internal partial class Job : BaseCheckJob
                 {
                     var clone = new SyncFolder(rel)
                     {
-                        Host = host
+                        Host = host,
                     };
                     result.Add(clone);
                 }
@@ -157,7 +157,7 @@ internal partial class Job : BaseCheckJob
             IncludeDirs = includeDirectories?.ToArray(),
             IncludeFiles = includeFiles?.ToArray(),
             DeleteFromDest = folder.DeleteFromTarget,
-            ExcludeHidden = folder.ExcludeHidden
+            ExcludeHidden = folder.ExcludeHidden,
         };
 
         var sync = new BlinkSyncLib.Sync(parameters);

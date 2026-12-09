@@ -14,11 +14,11 @@ internal partial class Job : BaseCheckJob
 
     partial void CustomConfigure(IConfigurationBuilder configurationBuilder, IJobExecutionContext context);
 
-    partial void CustomConfigure(SeqServer seqServer, IConfiguration configuration);
+    partial void CustomConfigure(SeqServerInfo seqServer, IConfiguration configuration);
 
     partial void VetoAlert(SeqAlert alert);
 
-    partial void Finalize(FinaliyzeDetails<IEnumerable<SeqAlert>> details);
+    partial void Finalize(FinalizeDetails<IEnumerable<SeqAlert>> details);
 
     partial void OnFail<T>(T entity, Exception ex, int? retryCount) where T : BaseDefault, ICheckElement;
 
@@ -26,7 +26,7 @@ internal partial class Job : BaseCheckJob
     {
         CustomConfigure(configurationBuilder, context);
 
-        var seqServer = new SeqServer();
+        var seqServer = new SeqServerInfo();
         CustomConfigure(seqServer, configurationBuilder.Build());
 
         if (!seqServer.IsEmpty)
@@ -46,7 +46,7 @@ internal partial class Job : BaseCheckJob
     public async override Task ExecuteJob(IJobExecutionContext context)
     {
         Initialize(ServiceProvider);
-        var server = new SeqServer(Configuration);
+        using var server = new SeqServer(Configuration);
         ValidateServer(server);
 
         var defaults = GetDefaults(Configuration);
@@ -56,7 +56,8 @@ internal partial class Job : BaseCheckJob
 
         await SetEffectedRowsAsync(0);
 
-        await SafeInvokeCheck(alerts, InvokeAlertCheckInner, context.TriggerDetails);
+        var cache = new TimeGroupCache(server);
+        await SafeInvokeCheck(alerts, a => InvokeAlertCheckInner(a, cache), context.TriggerDetails);
 
         var details = GetFinalayzeDetails(alerts.AsEnumerable());
         Finalize(details);
@@ -178,7 +179,7 @@ internal partial class Job : BaseCheckJob
         return result;
     }
 
-    private async Task InvokeAlertCheckInner(SeqAlert alert)
+    private async Task InvokeAlertCheckInner(SeqAlert alert, TimeGroupCache cache)
     {
         const string shared = "(shared)";
 
@@ -187,26 +188,31 @@ internal partial class Job : BaseCheckJob
         var state = alert.AlertState;
         var title = alert.Title;
         var owner = string.IsNullOrWhiteSpace(state.OwnerId) ? shared : state.OwnerId;
-        if (!state.IsFailing)
+        if (state.IsFailing)
+        {
+            alert.ResultMessage = $"alert: {title}, id: {state.AlertId}, owner: {owner}, is fail to run query";
+            Logger.LogError("alert {Title}, id: {AlertId}, owner: {Owner}, is fail to run query", title, state.AlertId, owner);
+            throw new CheckException($"alert: {title}, id: {state.AlertId}, owner: {owner}, is fail to run query");
+        }
+
+        var tg = await cache.Get(alert.Key);
+        if (!state.IsFailState(tg))
         {
             alert.ResultMessage = $"alert: {title}, id: {state.AlertId}, owner: {owner}, is in ok state";
             Logger.LogInformation("alert: {Title}, id: {AlertId}, owner: {Owner}, is in ok state", title, state.AlertId, owner);
             return;
         }
 
-        if (state.SuppressedUntil.HasValue)
+        if (state.SuppressedUntil.HasValue && state.SuppressedUntil.Value >= DateTime.UtcNow)
         {
-            if (state.SuppressedUntil.Value >= DateTime.UtcNow)
-            {
-                alert.ResultMessage = $"alert: {title}, id: {state.AlertId}, owner: {owner}, is in fail state but suppressed until {state.SuppressedUntil:O}";
-                Logger.LogWarning("alert: {Title}, id: {AlertId}, owner: {Owner}, is in fail state but suppressed until {SuppressedUntil:O}",
-                    title,
-                    state.AlertId,
-                    owner,
-                    state.SuppressedUntil);
+            alert.ResultMessage = $"alert: {title}, id: {state.AlertId}, owner: {owner}, is in fail state but suppressed until {state.SuppressedUntil:O}";
+            Logger.LogWarning("alert: {Title}, id: {AlertId}, owner: {Owner}, is in fail state but suppressed until {SuppressedUntil:O}",
+                title,
+                state.AlertId,
+                owner,
+                state.SuppressedUntil);
 
-                return;
-            }
+            return;
         }
 
         alert.ResultMessage = $"alert: {title}, id: {state.AlertId}, owner: {owner}, is in fail state";

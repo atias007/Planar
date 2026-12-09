@@ -27,7 +27,7 @@ internal class RabbitMqProxy
         {
             BaseUrl = new Uri(uri),
             Timeout = TimeSpan.FromSeconds(10),
-            Authenticator = new HttpBasicAuthenticator(server.Username, server.Password)
+            Authenticator = new HttpBasicAuthenticator(server.Username, server.Password),
         };
 
         _restClient = new RestClient(options);

@@ -25,13 +25,13 @@ internal partial class Job : BaseCheckJob
 
     partial void VetoQueuesBundle(QueuesBundle bundle);
 
-    partial void Finalize(FinaliyzeDetails<IEnumerable<Queue>> details);
+    partial void Finalize(FinalizeDetails<IEnumerable<Queue>> details);
 
-    partial void Finalize(FinaliyzeDetails<IEnumerable<QueuesBundle>> details);
+    partial void Finalize(FinalizeDetails<IEnumerable<QueuesBundle>> details);
 
-    partial void Finalize(FinaliyzeDetails<IEnumerable<Node>> details);
+    partial void Finalize(FinalizeDetails<IEnumerable<Node>> details);
 
-    partial void Finalize(FinaliyzeDetails<IEnumerable<HealthCheck>> details);
+    partial void Finalize(FinalizeDetails<IEnumerable<HealthCheck>> details);
 
     partial void OnFail<T>(T entity, Exception ex, int? retryCount) where T : BaseDefault, ICheckElement;
 
@@ -373,7 +373,7 @@ internal partial class Job : BaseCheckJob
             Messages = detail.Sum(d => d.Messages),
             MessagesUnacknowledged = detail.Sum(d => d.MessagesUnacknowledged),
             Memory = detail.Sum(d => d.Memory),
-            BundleStates = detail.ToDictionary(d => d.Name.ToLower(), d => d.State)
+            BundleStates = detail.ToDictionary(d => d.Name.ToLower(), d => d.State),
         };
 
         return result;

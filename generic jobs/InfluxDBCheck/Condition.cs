@@ -12,7 +12,7 @@ namespace InfluxDBCheck
         Lt,
         Le,
         Be,
-        Bi
+        Bi,
     }
 
     internal sealed partial class Condition

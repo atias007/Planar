@@ -9,13 +9,7 @@ public enum OperationType
     CreateDirectory,
     CopyFile,
     DeleteFile,
-    DeleteDirectory
-}
-
-public class OperationEventArgs : EventArgs
-{
-    public required OperationType OperationType { get; set; }
-    public required string Name { get; set; }
+    DeleteDirectory,
 }
 
 /// <summary>
@@ -484,106 +478,4 @@ public class Sync
     }
 
     #endregion PRIVATES
-}
-
-public class InputParams
-{
-    public required string SourceDirectory { get; set; }
-
-    public required string DestinationDirectory { get; set; }
-
-    public ILogger? Logger { get; set; }
-
-    /// <summary>
-    /// Should exclude hidden files/directories in source
-    /// </summary>
-    public bool ExcludeHidden { get; set; }
-
-    /// <summary>
-    /// Should delete files/directories from dest than are not present in source
-    /// </summary>
-    public bool DeleteFromDest { get; set; }
-
-    public bool LogIoInformation { get; set; }
-
-    public bool StopAtFirstError { get; set; }
-
-    /// <summary>
-    /// List of filespecs to exclude
-    /// </summary>
-    public Regex[]? ExcludeFiles { get; set; }
-
-    /// <summary>
-    /// List of directory specs to exclude
-    /// </summary>
-    public Regex[]? ExcludeDirs { get; set; }
-
-    /// <summary>
-    /// List of filespecs to include
-    /// </summary>
-    public Regex[]? IncludeFiles { get; set; }
-
-    /// <summary>
-    /// List of directory specs to include
-    /// </summary>
-    public Regex[]? IncludeDirs { get; set; }
-
-    /// <summary>
-    /// List of filespecs NOT to delete from dest
-    /// </summary>
-    public Regex[]? DeleteExcludeFiles { get; set; }
-
-    /// <summary>
-    /// List of directory specs NOT to delete from dest
-    /// </summary>
-    public Regex[]? DeleteExcludeDirs { get; set; }
-
-    public bool AreSourceFilesFiltered
-    {
-        get
-        {
-            return ExcludeHidden || (IncludeFiles != null) || (ExcludeFiles != null) ||
-                (IncludeDirs != null) || (ExcludeDirs != null);
-        }
-    }
-}
-
-public class SyncResults
-{
-    /// <summary>
-    /// Get or set the number of files copied.
-    /// </summary>
-    public int FilesCopied { get; set; }
-
-    /// <summary>
-    /// Get or set the number of files already up to date.
-    /// </summary>
-    public int FilesUpToDate { get; set; }
-
-    /// <summary>
-    /// Get or set the number of files deleted.
-    /// </summary>
-    public int FilesDeleted { get; set; }
-
-    /// <summary>
-    /// Get or set the number of files not synchronized.
-    /// </summary>
-    public int FilesIgnored { get; set; }
-
-    /// <summary>
-    /// Get or set the number of new folders created.
-    /// </summary>
-    public int DirectoriesCreated { get; set; }
-
-    /// <summary>
-    /// Get or set the number of folders removed.
-    /// </summary>
-    public int DirectoriesDeleted { get; set; }
-
-    /// <summary>
-    /// Get or set the number of folder not synchronized and ignored.
-    /// </summary>
-    public int DirectoriesIgnored { get; set; }
-
-    public int TotalErrors { get; set; }
 }

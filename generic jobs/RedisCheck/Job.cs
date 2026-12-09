@@ -19,9 +19,9 @@ internal partial class Job : BaseCheckJob
 
     partial void VetoKey(RedisKey key);
 
-    partial void Finalize(FinaliyzeDetails<IEnumerable<RedisKey>> details);
+    partial void Finalize(FinalizeDetails<IEnumerable<RedisKey>> details);
 
-    partial void Finalize(FinaliyzeDetails<HealthCheck> details);
+    partial void Finalize(FinalizeDetails<HealthCheck> details);
 
     partial void OnFail<T>(T entity, Exception ex, int? retryCount) where T : BaseDefault, ICheckElement;
 

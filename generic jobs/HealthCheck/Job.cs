@@ -7,7 +7,9 @@ using Planar.Job;
 namespace HealthCheck;
 
 #pragma warning disable SA1313 // Parameter names should begin with lower-case letter
+#pragma warning disable SA1402 // File may only contain a single type
 internal record HttpUtility(string Url, HttpClient Client);
+#pragma warning restore SA1402 // File may only contain a single type
 #pragma warning restore SA1313 // Parameter names should begin with lower-case letter
 
 internal partial class Job : BaseCheckJob
@@ -20,7 +22,7 @@ internal partial class Job : BaseCheckJob
 
     partial void VetoHost(Host host);
 
-    partial void Finalize(FinaliyzeDetails<IEnumerable<Endpoint>> details);
+    partial void Finalize(FinalizeDetails<IEnumerable<Endpoint>> details);
 
     partial void OnFail<T>(T entity, Exception ex, int? retryCount) where T : BaseDefault, ICheckElement;
 
@@ -175,7 +177,7 @@ internal partial class Job : BaseCheckJob
 
         var builder = new UriBuilder(endpoint.Host)
         {
-            Path = endpoint.Url
+            Path = endpoint.Url,
         };
 
         if (endpoint.Port.HasValue)

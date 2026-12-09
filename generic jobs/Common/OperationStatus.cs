@@ -5,7 +5,7 @@ public enum OperationStatus
     Inactive,
     Ignore,
     Success,
-    Exception
+    Exception,
 }
 
 public static class OperationStatusExtentions

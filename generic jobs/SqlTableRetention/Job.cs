@@ -25,7 +25,7 @@ internal partial class Job : BaseCheckJob
 
     partial void VetoTable(Table table);
 
-    partial void Finalize(FinaliyzeDetails<IEnumerable<Table>> details);
+    partial void Finalize(FinalizeDetails<IEnumerable<Table>> details);
 
     partial void OnFail<T>(T entity, Exception ex, int? retryCount) where T : BaseDefault, ICheckElement;
 
@@ -105,7 +105,7 @@ internal partial class Job : BaseCheckJob
         using var connection = new SqlConnection(table.ConnectionString);
         using var cmd = new SqlCommand(query, connection)
         {
-            CommandTimeout = (int)timeout.TotalSeconds
+            CommandTimeout = (int)timeout.TotalSeconds,
         };
 
         await connection.OpenAsync();

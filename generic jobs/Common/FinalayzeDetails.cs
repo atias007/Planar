@@ -2,7 +2,7 @@
 
 namespace Common;
 
-public class FinaliyzeDetails(IBaseJob baseJob, bool success)
+public class FinalizeDetails(IBaseJob baseJob, bool success)
 {
     public string Key { get; } = baseJob.Context.JobDetails.Key.ToString() ?? string.Empty;
     public int? EffectedRows { get; } = baseJob.EffectedRows;
@@ -14,7 +14,10 @@ public class FinaliyzeDetails(IBaseJob baseJob, bool success)
     public DateTimeOffset FireTime { get; } = baseJob.Context.FireTime;
 }
 
-public sealed class FinaliyzeDetails<T>(T data, IBaseJob baseJob, bool success) : FinaliyzeDetails(baseJob, success)
+#pragma warning disable SA1402 // File may only contain a single type
+
+public sealed class FinalizeDetails<T>(T data, IBaseJob baseJob, bool success) : FinalizeDetails(baseJob, success)
+#pragma warning restore SA1402 // File may only contain a single type
 {
     public T Data { get; } = data;
 }

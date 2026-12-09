@@ -1,39 +1,56 @@
 ﻿using Microsoft.Extensions.Configuration;
-using System.Net.Http;
+using System.Globalization;
 using System.Net.Http.Json;
 
 namespace SeqAlertsCheck;
 
-internal class SeqServer
-{
-    public string Url { get; set; } = string.Empty;
-    public string? ApiKey { get; set; }
-    public bool IsEmpty => string.IsNullOrWhiteSpace(Url);
+#pragma warning disable SA1313 // Parameter names should begin with lower-case letter
+#pragma warning disable SA1402 // File may only contain a single type
+internal record TimeGroupingEntity(string TimeGrouping);
+#pragma warning restore SA1402 // File may only contain a single type
+#pragma warning restore SA1313 // Parameter names should begin with lower-case letter
 
-    public SeqServer()
-    {
-    }
+internal sealed class SeqServer : SeqServerInfo, IDisposable
+{
+    private readonly HttpClient _client;
 
     public SeqServer(IConfiguration configuration)
     {
         Url = configuration.GetSection("server:url").Value ?? string.Empty;
         ApiKey = configuration.GetSection("server:api key").Value ?? string.Empty;
+        _client = new()
+        {
+            BaseAddress = new Uri(Url),
+        };
+
+        if (!string.IsNullOrWhiteSpace(ApiKey))
+        {
+            _client.DefaultRequestHeaders.Add("X-Seq-ApiKey", ApiKey);
+        }
     }
 
     public async Task<IEnumerable<AlertState>> GetAlerts()
     {
-        using var client = new HttpClient();
-        client.BaseAddress = new Uri(Url);
         const string path = "/api/alertstate";
-        if (!string.IsNullOrWhiteSpace(ApiKey))
-        {
-            client.DefaultRequestHeaders.Add("X-Seq-ApiKey", ApiKey);
-        }
-
-        var response = await client.GetAsync(path);
-
+        var response = await _client.GetAsync(path);
         response.EnsureSuccessStatusCode();
         var result = await response.Content.ReadFromJsonAsync<IEnumerable<AlertState>>() ?? [];
         return result;
+    }
+
+    public async Task<TimeSpan?> GetTimeGrouping(string key)
+    {
+        var path = $"/api/alerts/{key}";
+        var response = await _client.GetAsync(path);
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<TimeGroupingEntity>();
+        if (result == null) { return null; }
+        if (!TimeSpan.TryParse(result.TimeGrouping, CultureInfo.CurrentCulture, out var ts)) { return null; }
+        return ts;
+    }
+
+    public void Dispose()
+    {
+        _client.Dispose();
     }
 }

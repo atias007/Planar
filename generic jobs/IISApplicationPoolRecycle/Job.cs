@@ -17,7 +17,7 @@ internal partial class Job : BaseCheckJob
 
     partial void VetoHost(Host host);
 
-    partial void Finalize(FinaliyzeDetails<IEnumerable<ApplicationPool>> details);
+    partial void Finalize(FinalizeDetails<IEnumerable<ApplicationPool>> details);
 
     partial void OnFail<T>(T entity, Exception ex, int? retryCount) where T : BaseDefault, ICheckElement;
 

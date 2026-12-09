@@ -18,7 +18,7 @@ internal partial class Job : BaseCheckJob
 
     partial void VetoHost(Host host);
 
-    partial void Finalize(FinaliyzeDetails<IEnumerable<Service>> services);
+    partial void Finalize(FinalizeDetails<IEnumerable<Service>> services);
 
     partial void OnFail<T>(T entity, Exception ex, int? retryCount) where T : BaseDefault, ICheckElement;
 
@@ -78,7 +78,7 @@ internal partial class Job : BaseCheckJob
                 {
                     var clone = new Service(rel)
                     {
-                        Host = host
+                        Host = host,
                     };
                     result.Add(clone);
                 }
