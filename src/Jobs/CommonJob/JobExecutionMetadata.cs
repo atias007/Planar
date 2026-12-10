@@ -13,20 +13,21 @@ public class JobExecutionMetadata
 {
     private readonly List<string> _log = [];
     private int _logSize;
-    private bool _freezLog;
-    private bool _freezException;
+    private bool _freezeLog;
+    private bool _freezeException;
 
     public void AppendLog(string log)
     {
+        const int maxSize = 2 * 20 * 1024 * 1024; // 20mb
         if (log == null) { return; }
-        if (_freezLog) { return; }
+        if (_freezeLog) { return; }
         _log.Add(log);
         _logSize += log.Length;
 
-        if (_logSize > 20_000_000)
+        if (_logSize > maxSize)
         {
             HasWarnings = true;
-            _freezLog = true;
+            _freezeLog = true;
 
             var logEntity = new LogEntity { Level = LogLevel.Warning, Message = "log size exceeded 20mb. additional logs will not be recorded" };
             _log.Add(logEntity.ToString());
@@ -49,14 +50,14 @@ public class JobExecutionMetadata
 
     public void AddException(ExceptionDto exception)
     {
-        if (_freezException) { return; }
+        if (_freezeException) { return; }
         var length = _exceptions.Sum(e => e.Length);
         _exceptions.Add(exception);
 
         if (length > 20_000_000)
         {
             HasWarnings = true;
-            _freezException = true;
+            _freezeException = true;
 
             var logEntity = new LogEntity { Level = LogLevel.Warning, Message = "exception size exceeded 20mb. additional exceptions will not be recorded" };
             _log.Add(logEntity.ToString());
