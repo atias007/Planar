@@ -131,7 +131,7 @@ public class ReportDomain(IServiceProvider serviceProvider) : BaseBL<ReportDomai
                 Group = t.JobDataMap.GetString(ReportConsts.GroupTriggerDataKey),
                 NextRunning =
                      t.JobDataMap.GetBoolean(ReportConsts.EnableTriggerDataKey) ?
-                    t.GetNextFireTimeUtc()?.LocalDateTime :
+                    t.NextFireTimeUtc?.LocalDateTime :
                     null,
             });
 

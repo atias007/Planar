@@ -54,8 +54,7 @@ public static class CliIterativeActions
     {
         var refreshResult = await JobCliActions.GetRunningJobsInner(param, cancellationToken);
         var newData = refreshResult.Item1;
-        var existsData = table.DataSource as List<string>;
-        if (newData == null || existsData == null) { return true; }
+        if (table.DataSource is not List<string> existsData || newData == null) { return true; }
 
         // set completed rows
         for (int i = 0; i < existsData.Count; i++)
@@ -68,7 +67,7 @@ public static class CliIterativeActions
             }
         }
 
-        // add & update existsing rows
+        // add & update existing rows
         foreach (var item in newData)
         {
             var index = existsData.FindIndex(r => r == item.FireInstanceId);

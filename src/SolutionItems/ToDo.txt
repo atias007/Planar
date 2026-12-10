@@ -1,6 +1,14 @@
 ﻿--------------------------------------------------------
 PLAN FOR V 1.8.*
 ----------------
+
+* each job make its own persistance (PersistanceRunningJobsInfo)
+* changes to runningJobDetails dto (client nuget)
+* jobdomain.GetRunningData read data from disk
+* retry machanism
+* progress event from listener
+* sqlite migration
+
 *** apply to reports
 *** apply to hooks
 

@@ -96,7 +96,8 @@ public static class TriggerHelper
 
     public static TimeSpan? GetRetrySpan(ITrigger trigger)
     {
-        var value = trigger.JobDataMap[Consts.RetrySpan];
+        if (!trigger.JobDataMap.TryGet(Consts.RetrySpan, out object? value)) { return null; }
+        if (value == null) { return null; }
         var spanValue = Convert.ToString(value);
         if (string.IsNullOrEmpty(spanValue)) { return null; }
         if (!TimeSpan.TryParse(spanValue, CultureInfo.CurrentCulture, out TimeSpan span)) { return null; }

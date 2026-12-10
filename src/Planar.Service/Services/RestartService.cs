@@ -95,7 +95,13 @@ internal sealed class RestartService(IServiceProvider serviceProvider, IServiceS
         if (_invokeRegularRestart)
         {
             var scheduler = await _schedulerFactory.GetScheduler(cancellationToken);
-            var current = (await scheduler.GetCurrentlyExecutingJobs(cancellationToken)).Count;
+            var pr = await scheduler.QueryFireInstances(new FireInstanceQuery
+            {
+                IncludeTotalCount = true,
+                Take = 0
+            }, cancellationToken);
+
+            var current = pr.TotalCount;
             if (current == 0)
             {
                 await GracefulRestart(cancellationToken);
@@ -229,7 +235,7 @@ internal sealed class RestartService(IServiceProvider serviceProvider, IServiceS
             {
                 if (withLog)
                 {
-                    LogCritical(null, "stop the apllication due to system failure");
+                    LogCritical(null, "stop the application due to system failure");
                 }
 
                 var app = _serviceProvider.GetRequiredService<IHostApplicationLifetime>();
@@ -268,7 +274,13 @@ internal sealed class RestartService(IServiceProvider serviceProvider, IServiceS
         try
         {
             var scheduler = await _schedulerFactory.GetScheduler(cancellationToken);
-            var count = (await scheduler.GetCurrentlyExecutingJobs(cancellationToken)).Count;
+            var pr = await scheduler.QueryFireInstances(new FireInstanceQuery
+            {
+                IncludeTotalCount = true,
+                Take = 0
+            }, cancellationToken);
+            var count = pr.TotalCount;
+
             if (count > 0 && withLog)
             {
                 LogCritical(null, "shut down scheduler (with wait until complete {Count} current tasks)", count);

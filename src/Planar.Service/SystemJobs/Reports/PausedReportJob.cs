@@ -2,21 +2,18 @@
 using Microsoft.Extensions.Logging;
 using Planar.Service.Reports;
 using Quartz;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Planar.Service.SystemJobs;
 
-public sealed class PausedReportJob : BaseReportJob<PausedReportJob>, IJob
+public sealed class PausedReportJob(IServiceScopeFactory serviceScope, ILogger<PausedReportJob> logger) :
+    BaseReportJob<PausedReportJob>(serviceScope, logger), IJob
 {
     public static ReportNames ReportName => ReportNames.Paused;
 
-    public PausedReportJob(IServiceScopeFactory serviceScope, ILogger<PausedReportJob> logger)
-        : base(serviceScope, logger)
+    public async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
-    }
-
-    public async Task Execute(IJobExecutionContext context)
-    {
-        await SafeExecute<PausedJobsReport>(context, ReportName);
+        await SafeExecute<PausedJobsReport>(context, ReportName, cancellationToken);
     }
 }

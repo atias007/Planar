@@ -1,4 +1,5 @@
-﻿using System;
+﻿using Quartz;
+using System;
 
 namespace FluentValidation;
 
@@ -19,7 +20,7 @@ public static class CustomValidatorsExtensions
 
     public static IRuleBuilderOptions<T, string> CronExpression<T>(this IRuleBuilder<T, string> ruleBuilder)
     {
-        return ruleBuilder.Must(Quartz.CronExpression.IsValidExpression).WithMessage("invalid cron expression");
+        return ruleBuilder.Must(IsValidExpression).WithMessage("invalid cron expression");
     }
 
     public static IRuleBuilderOptions<T, TimeSpan?> NotZero<T>(this IRuleBuilder<T, TimeSpan?> ruleBuilder)
@@ -36,5 +37,18 @@ public static class CustomValidatorsExtensions
     {
         return Uri.TryCreate(uriString, UriKind.Absolute, out var uriResult)
                && (uriResult.Scheme == Uri.UriSchemeFile || uriResult.Scheme == Uri.UriSchemeHttp || uriResult.Scheme == Uri.UriSchemeHttps);
+    }
+
+    private static bool IsValidExpression(string cron)
+    {
+        try
+        {
+            _ = new CronExpression(cron);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 }

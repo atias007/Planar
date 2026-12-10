@@ -89,6 +89,13 @@
     <None Remove="Scripts\Planar_0074 - JobPropParams.sql" />
     <None Remove="Scripts\Planar_0075 - AddIsSecretToConfig.sql" />
     <None Remove="Scripts\Planar_0076 - quartz_v4.sql" />
+    <None Remove="Scripts\Planar_0082 - qurtz_migration_4_2.sql" />
+    <None Remove="Scripts\Planar_0083 - qurtz_migration_4_3.sql" />
+    <None Remove="Scripts\Planar_0084 - qurtz_migration_4_4.sql" />
+    <None Remove="Scripts\Planar_0086 - qurtz_migration_4_6.sql" />
+    <None Remove="Scripts\Planar_0087 - qurtz_migration_4_7.sql" />
+    <None Remove="Scripts\Planar_0088 - qurtz_migration_4_9.sql" />
+    <None Remove="Scripts\Planar_0089 - qurtz_migration_4_10.sql" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Scripts\Planar_0001 - startup_v1_1_0.sql" />
@@ -172,6 +179,13 @@
     <EmbeddedResource Include="Scripts\Planar_0075 - AddIsSecretToConfig.sql" />
     <EmbeddedResource Include="Scripts\Planar_0077 - resource table.sql" />
     <EmbeddedResource Include="Scripts\Planar_0076 - quartz_v4.sql" />
+    <EmbeddedResource Include="Scripts\Planar_0082 - qurtz_migration_4_2.sql" />
+    <EmbeddedResource Include="Scripts\Planar_0083 - qurtz_migration_4_3.sql" />
+    <EmbeddedResource Include="Scripts\Planar_0084 - qurtz_migration_4_4.sql" />
+    <EmbeddedResource Include="Scripts\Planar_0086 - qurtz_migration_4_6.sql" />
+    <EmbeddedResource Include="Scripts\Planar_0087 - qurtz_migration_4_7.sql" />
+    <EmbeddedResource Include="Scripts\Planar_0088 - qurtz_migration_4_9.sql" />
+    <EmbeddedResource Include="Scripts\Planar_0089 - qurtz_migration_4_10.sql" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="dbup-sqlite" Version="6.0.4" />

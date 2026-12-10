@@ -213,7 +213,7 @@ public class MainService : BackgroundService
         {
             _logger.LogInformation("Initialize: {Operation}", nameof(JoinToCluster));
 
-            var nodes = await util.GetAllNodes();
+            var nodes = await util.GetAllNodes(stoppingToken);
             ClusterUtil.ValidateClusterConflict(nodes);
 
             var liveNodes = nodes.Where(n => n.LiveNode && !n.IsCurrentNode).ToList();
@@ -228,7 +228,7 @@ public class MainService : BackgroundService
                 // Monitoring
                 var info = new MonitorSystemInfo("Cluster node join to {{MachineName}}");
                 info.MessagesParameters.Add("Port", AppSettings.General.ApiPort.ToString());
-                info.MessagesParameters.Add("InstanceId", await _schedulerUtil.SchedulerInstanceId());
+                info.MessagesParameters.Add("InstanceId", await _schedulerUtil.SchedulerInstanceId(stoppingToken));
                 info.AddMachineName();
                 SafeSystemScan(MonitorEvents.ClusterNodeJoin, info, cancellationToken: stoppingToken);
             }
@@ -281,7 +281,7 @@ public class MainService : BackgroundService
     {
         if (AppSettings.Cluster.Clustering)
         {
-            _logger.LogInformation("join to cluster [instance id: {Id}]", await _schedulerUtil.SchedulerInstanceId());
+            _logger.LogInformation("join to cluster [instance id: {Id}]", await _schedulerUtil.SchedulerInstanceId(_lifetime.ApplicationStopping));
         }
         else
         {
@@ -304,7 +304,7 @@ public class MainService : BackgroundService
         {
             Server = Environment.MachineName,
             Port = AppSettings.General.ApiPort,
-            InstanceId = await _schedulerUtil.SchedulerInstanceId()
+            InstanceId = await _schedulerUtil.SchedulerInstanceId(_lifetime.ApplicationStopping)
         };
 
         var services = new ServiceCollection();
@@ -319,7 +319,7 @@ public class MainService : BackgroundService
         // Monotoring
         var info = new MonitorSystemInfo("Cluster node removed from {{MachineName}}");
         info.MessagesParameters.Add("Port", AppSettings.General.ApiPort.ToString());
-        info.MessagesParameters.Add("InstanceId", await _schedulerUtil.SchedulerInstanceId());
+        info.MessagesParameters.Add("InstanceId", await _schedulerUtil.SchedulerInstanceId(_lifetime.ApplicationStopping));
         info.AddMachineName();
         SafeSystemScan(MonitorEvents.ClusterNodeRemoved, info, cancellationToken: _lifetime.ApplicationStopping);
     }

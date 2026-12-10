@@ -22,17 +22,10 @@ internal class CircuitBreakerJobListener(IServiceScopeFactory serviceScopeFactor
 {
     public string Name => nameof(CircuitBreakerJobListener);
 
-    public Task JobExecutionVetoed(IJobExecutionContext context, CancellationToken cancellationToken = default)
-    {
-        return Task.CompletedTask;
-    }
-
-    public Task JobToBeExecuted(IJobExecutionContext context, CancellationToken cancellationToken = default)
-    {
-        return Task.CompletedTask;
-    }
-
-    public async Task JobWasExecuted(IJobExecutionContext context, JobExecutionException? jobException, CancellationToken cancellationToken = default)
+    public async ValueTask JobWasExecuted(
+        IJobExecutionContext context,
+        JobExecutionException? jobException,
+        CancellationToken cancellationToken = default)
     {
         try
         {
@@ -40,8 +33,8 @@ internal class CircuitBreakerJobListener(IServiceScopeFactory serviceScopeFactor
             var cb = JobHelper.GetJobCircuitBreaker(context.JobDetail);
             if (cb == null) { return; }
 
-            var unhadleException = JobExecutionMetadata.GetInstance(context)?.UnhandleException;
-            var executionException = unhadleException ?? jobException;
+            var unhaddleException = JobExecutionMetadata.GetInstance(context)?.UnhandleException;
+            var executionException = unhaddleException ?? jobException;
             var status = executionException == null ? StatusMembers.Success : StatusMembers.Fail;
 
             if (status == StatusMembers.Success)
@@ -77,7 +70,7 @@ internal class CircuitBreakerJobListener(IServiceScopeFactory serviceScopeFactor
         }
         catch (Exception ex)
         {
-            LogCritical(nameof(JobToBeExecuted), ex);
+            LogCritical(nameof(JobWasExecuted), ex);
         }
     }
 

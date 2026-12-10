@@ -45,7 +45,7 @@ public interface IMetricsData : IBaseDataLayer
 
     Task<IEnumerable<string>> GetJobEffectedRowsStatisticsIds(CancellationToken cancellationToken);
 
-    Task<int> GetMaxConcurrentExecution(MaxConcurrentExecutionRequest request);
+    Task<int> GetMaxConcurrentExecution(MaxConcurrentExecutionRequest request, CancellationToken cancellationToken);
 
     IQueryable<JobInstanceLog> GetNullAnomaly();
 
@@ -256,7 +256,7 @@ public class MetricsData(PlanarContext context) : BaseDataLayer(context)
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<int> GetMaxConcurrentExecution(MaxConcurrentExecutionRequest request)
+    public async Task<int> GetMaxConcurrentExecution(MaxConcurrentExecutionRequest request, CancellationToken cancellationToken)
     {
         var query = _context.ConcurrentExecutions.AsNoTracking();
 
@@ -266,7 +266,7 @@ public class MetricsData(PlanarContext context) : BaseDataLayer(context)
         var result = await query
             .Select(c => c.MaxConcurrent)
             .DefaultIfEmpty()
-            .MaxAsync();
+            .MaxAsync(cancellationToken);
 
         return result;
     }

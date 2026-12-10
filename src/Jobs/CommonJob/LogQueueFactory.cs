@@ -1,5 +1,6 @@
 ﻿using Planar;
 using System.Collections.Generic;
+using System.Threading;
 
 namespace CommonJob;
 
@@ -14,7 +15,7 @@ public class LogQueueFactory
     public static LogQueueFactory Instance => _logQueueFactory;
 
     private const int limit = 50;
-    private readonly object Locker = new();
+    private readonly Lock Locker = new();
     private readonly Dictionary<string, LimitQueue<LogEntity>> Queues = [];
 
     private LimitQueue<LogEntity> GetQueue(string key)

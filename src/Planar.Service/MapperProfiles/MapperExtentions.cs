@@ -12,10 +12,7 @@ internal static class MapperExtensions
     public static async Task<SimpleTriggerDetails> MapSimpleTriggerDetails(this IMapper mapper, ISimpleTrigger simpleTrigger, IScheduler scheduler)
     {
         var result = mapper.Map<SimpleTriggerDetails>(simpleTrigger);
-
-        var abs = ((Quartz.Impl.Triggers.AbstractTrigger)simpleTrigger);
-        result.PreferredNode = abs.IsPreferredNodeAuto ? "[Auto]" : abs.PreferredNode;
-
+        result.PreferredNode = simpleTrigger.PreferredNode.ToString();
         result.State = await GetTriggerState(simpleTrigger.Key, scheduler);
         result.Active = await GetTriggerActive(simpleTrigger.Key, scheduler);
         return result;
@@ -24,10 +21,7 @@ internal static class MapperExtensions
     public static async Task<CronTriggerDetails> MapCronTriggerDetails(this IMapper mapper, ICronTrigger cronTrigger, IScheduler scheduler)
     {
         var result = mapper.Map<CronTriggerDetails>(cronTrigger);
-
-        var abs = ((Quartz.Impl.Triggers.AbstractTrigger)cronTrigger);
-        result.PreferredNode = abs.IsPreferredNodeAuto ? "[Auto]" : abs.PreferredNode;
-
+        result.PreferredNode = cronTrigger.PreferredNode.ToString();
         result.State = await GetTriggerState(cronTrigger.Key, scheduler);
         result.Active = await GetTriggerActive(cronTrigger.Key, scheduler);
         return result;

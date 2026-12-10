@@ -1,16 +1,14 @@
 ﻿using CommonJob;
-using Mapster;
 using Microsoft.Extensions.Logging;
 using Planar.API.Common.Entities;
 using Planar.Common;
 using Planar.Common.Exceptions;
-using Planar.Common.Helpers;
-using Planar.Hooks.General;
 using Planar.Service.API.Helpers;
 using Planar.Service.Exceptions;
 using Planar.Service.Model.DataObjects;
 using Quartz;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -69,7 +67,7 @@ public class SchedulerUtil(ISchedulerFactory schedulerFactory, SchedulerHealthCh
             var timeSinceLastRun = DateTimeOffset.UtcNow - schedulerHealthCheckUtil.LastRun;
             if (timeSinceLastRun.TotalMinutes < 5) { return true; }
 
-            // health check job not running for long time & there is enough avaliable threads to run job
+            // health check job not running for long time & there is enough available threads to run job
             var running = await CountRunningJobs(cancellationToken);
             var maxConcurrency = AppSettings.General.MaxConcurrency;
             if (running < maxConcurrency) { return false; }
@@ -144,84 +142,45 @@ public class SchedulerUtil(ISchedulerFactory schedulerFactory, SchedulerHealthCh
     public async Task<RunningJobDetails?> GetRunningJob(string instanceId, CancellationToken cancellationToken = default)
     {
         var scheduler = await schedulerFactory.GetScheduler(cancellationToken);
-        var jobs = await scheduler.GetCurrentlyExecutingJobs(cancellationToken);
-        var context = jobs.FirstOrDefault(j => j.FireInstanceId == instanceId);
-        if (context == null) { return null; }
+        var jobs = await scheduler.QueryFireInstances(new FireInstanceQuery
+        {
+            Take = PagedQuery.All,
+        }, cancellationToken);
+
+        var context = jobs.Items.FirstOrDefault(j => string.Equals(j.FireInstanceId, instanceId, StringComparison.OrdinalIgnoreCase));
+        if (context?.JobKey == null) { return null; }
+
+        var jobDetails = await scheduler.GetJobDetail(context.JobKey, cancellationToken);
+        if (jobDetails == null) { return null; }
+
         var details = new RunningJobDetails();
-        MapJobRowDetails(context.JobDetail, details);
-        MapJobExecutionContext(context, details);
+        MapJobRowDetails(jobDetails, details);
+        MapJobFireInstance(context, details);
         return details;
     }
 
     public async Task<List<RunningJobDetails>> GetRunningJobs(CancellationToken cancellationToken = default)
     {
-        var result = new List<RunningJobDetails>();
+        var result = new ConcurrentBag<RunningJobDetails>();
         var scheduler = await schedulerFactory.GetScheduler(cancellationToken);
-        var filter = new FireInstanceQuery
+        var jobs = await scheduler.QueryFireInstances(new FireInstanceQuery
         {
-            IncludeTotalCount = true,
-            Take = PagedQuery.All
-        };
-        var jobs = await scheduler.QueryFireInstances(filter, cancellationToken);
+            Take = PagedQuery.All,
+        }, cancellationToken);
 
-        foreach (var fi in jobs.Items)
+        await Parallel.ForEachAsync(jobs.Items, new ParallelOptions { CancellationToken = cancellationToken }, async (fi, ct) =>
         {
+            if (fi.JobKey == null) { return; }
+            var jobDetails = await scheduler.GetJobDetail(fi.JobKey, ct);
+            if (jobDetails == null) { return; }
             var details = new RunningJobDetails();
-            MapJobRowDetails(context.JobDetail, details);
-            MapJobExecutionContext(context, details);
+            MapJobRowDetails(jobDetails, details);
+            MapJobFireInstance(fi, details);
             result.Add(details);
-        }
+        });
 
         var response = result.OrderBy(r => r.Name).ToList();
         return response;
-    }
-
-    public async Task<RunningJobData?> GetRunningData(string instanceId, CancellationToken cancellationToken = default)
-    {
-        var scheduler = await schedulerFactory.GetScheduler(cancellationToken);
-        var context = (await scheduler.GetCurrentlyExecutingJobs(cancellationToken))
-            .FirstOrDefault(j => j.FireInstanceId == instanceId);
-
-        if (context == null) { return null; }
-
-        var log = string.Empty;
-        var exceptions = string.Empty;
-        var count = 0;
-
-        if (context.Result is JobExecutionMetadata metadata)
-        {
-            log = metadata.GetLogText();
-            exceptions = metadata.GetExceptionsText();
-            count = metadata.Exceptions.Count();
-        }
-
-        var response = new RunningJobData
-        {
-            Log = log,
-            Exceptions = exceptions,
-            ExceptionsCount = count
-        };
-
-        return response;
-    }
-
-    public async Task<bool> IsRunningInstanceExistOnLocal(string instanceId, CancellationToken cancellationToken = default)
-    {
-        if (string.IsNullOrEmpty(instanceId))
-        {
-            return false;
-        }
-
-        var scheduler = await schedulerFactory.GetScheduler(cancellationToken);
-        foreach (var context in await scheduler.GetCurrentlyExecutingJobs(cancellationToken))
-        {
-            if (instanceId == context.FireInstanceId)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     public async Task<bool> StopRunningJob(string instanceId, CancellationToken cancellationToken = default)
@@ -236,48 +195,12 @@ public class SchedulerUtil(ISchedulerFactory schedulerFactory, SchedulerHealthCh
         catch (RestNotFoundException)
         {
             var scheduler = await schedulerFactory.GetScheduler(cancellationToken);
-            var result = await scheduler.Interrupt(instanceId, cancellationToken);
+            var result = await scheduler.InterruptFireInstance(instanceId, cancellationToken);
             return result;
         }
     }
 
-    public async Task<List<PersistanceRunningJobsInfo>> GetPersistanceRunningJobsInfo(CancellationToken cancellationToken = default)
-    {
-        var result = new List<PersistanceRunningJobsInfo>();
-        var scheduler = await schedulerFactory.GetScheduler(cancellationToken);
-        var runningJobs = await scheduler.GetCurrentlyExecutingJobs(cancellationToken);
-        foreach (var context in runningJobs)
-        {
-            if (context.JobRunTime.TotalSeconds > AppSettings.General.PersistRunningJobsSpan.TotalSeconds)
-            {
-                if (context.Result is not JobExecutionMetadata metadata)
-                {
-                    continue;
-                }
-
-                var log = metadata.GetLogText();
-                var exceptions = metadata.GetExceptionsText();
-
-                if (string.IsNullOrWhiteSpace(log) && string.IsNullOrWhiteSpace(exceptions)) { break; }
-
-                var item = new PersistanceRunningJobsInfo
-                {
-                    Group = context.JobDetail.Key.Group,
-                    Name = context.JobDetail.Key.Name,
-                    InstanceId = context.FireInstanceId,
-                    Log = log,
-                    Exceptions = exceptions,
-                    Duration = Convert.ToInt32(context.JobRunTime.TotalMilliseconds)
-                };
-
-                result.Add(item);
-            }
-        }
-
-        return result;
-    }
-
-    public static JobBasicDetails MapJobRowDetails(firein source)
+    public static JobBasicDetails MapJobRowDetails(IJobDetail source)
     {
         var result = new JobBasicDetails();
         MapJobRowDetails(source, result);
@@ -332,30 +255,37 @@ public class SchedulerUtil(ISchedulerFactory schedulerFactory, SchedulerHealthCh
         return list[index];
     }
 
-    private static void MapJobExecutionContext(IJobExecutionContext source, RunningJobDetails target)
+    private static void MapJobFireInstance(FireInstance source, RunningJobDetails target)
     {
         target.FireInstanceId = source.FireInstanceId;
-        target.NextFireTime = source.NextFireTimeUtc.HasValue ? source.NextFireTimeUtc.Value.DateTime : null;
-        target.PreviousFireTime = source.PreviousFireTimeUtc.HasValue ? source.PreviousFireTimeUtc.Value.DateTime : null;
-        target.ScheduledFireTime = source.ScheduledFireTimeUtc.HasValue ? source.ScheduledFireTimeUtc.Value.DateTime : null;
-        target.FireTime = source.FireTimeUtc.DateTime;
-        target.RunTime = source.JobRunTime;
-        target.RefireCount = source.RefireCount;
-        target.TriggerGroup = source.Trigger.Key.Group;
-        target.TriggerName = source.Trigger.Key.Name;
-        target.DataMap = Global.ConvertDataMapToDictionary(source.MergedJobDataMap);
-        target.TriggerId = TriggerHelper.GetTriggerId(source.Trigger) ?? Consts.Undefined;
+        target.ScheduledFireTime = source.ScheduledFireTimeUtc.HasValue ? source.ScheduledFireTimeUtc.Value.ToLocalTime().DateTime : null;
+        target.FireTime = source.FireTimeUtc.ToLocalTime().DateTime;
+        target.RunTime = DateTimeOffset.UtcNow.Subtract(source.FireTimeUtc);
+        target.TriggerName = source.TriggerKey.Name;
+        target.Progress = source.Progress.GetValueOrDefault();
+        SafeHandleProgressMessage(source, target);
+    }
 
-        if (target.TriggerGroup == Consts.RecoveringJobsGroup)
+    private static void SafeHandleProgressMessage(FireInstance fireInstance, RunningJobDetails runningJobDetails)
+    {
+        try
         {
-            target.TriggerId = Consts.RecoveringJobsGroup;
+            if (string.IsNullOrWhiteSpace(fireInstance.ProgressMessage)) { return; }
+            var parts = fireInstance.ProgressMessage.Split('|');
+            if (parts.Length == 0) { return; }
+            if (int.TryParse(parts[0], out var effectedRows))
+            {
+                runningJobDetails.EffectedRows = effectedRows;
+            }
+
+            if (parts.Length > 1 && int.TryParse(parts[1], out var progress))
+            {
+                runningJobDetails.Progress = progress;
+            }
         }
-
-        if (source.Result is JobExecutionMetadata metadata)
+        catch
         {
-            target.EffectedRows = metadata.EffectedRows;
-            target.Progress = metadata.Progress;
-            target.ExceptionsCount = metadata.Exceptions.Count();
+            // ** Do Nothing ** //
         }
     }
 }

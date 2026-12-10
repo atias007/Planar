@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Planar.Common;
 using Planar.Service.Calendars;
 using Planar.Service.Listeners;
@@ -26,19 +27,18 @@ public static class QuartzServiceConfiguration
 
     private static IServiceCollection AddQuartzServiceInner(IServiceCollection services)
     {
-        JsonObjectSerializer.AddCalendarSerializer<DefaultCalendar>(new DefaultCalendarSerializer());
-        JsonObjectSerializer.AddCalendarSerializer<IsraelCalendar>(new IsraelCalendarSerializer());
-        JsonObjectSerializer.AddCalendarSerializer<GlobalCalendar>(new GlobalCalendarSerializer());
-
         services.AddQuartz(q =>
         {
-            q.SchedulerName = AppSettings.General.ServiceName;
-            q.SchedulerId = AppSettings.General.InstanceId;
-            q.UseDefaultThreadPool(tp => { tp.MaxConcurrency = AppSettings.General.MaxConcurrency; });
+            q.ConfigureScheduler(opt =>
+            {
+                opt.InstanceName = AppSettings.General.ServiceName;
+                opt.InstanceId = AppSettings.General.InstanceId;
+            });
 
-            // this also injects scoped services (like EF DbContext)
-            // MicrosoftDependencyInjectionJobFactory is the default for DI configuration, this method will be removed later on
-            //// DEPRECATED: q.UseMicrosoftDependencyInjectionJobFactory();
+            q.UseDefaultThreadPool(tp =>
+            {
+                tp.MaxConcurrency = AppSettings.General.MaxConcurrency;
+            });
 
             // convert time zones using converter that can handle Windows/Linux differences
             q.UseTimeZoneConverter();
@@ -47,42 +47,54 @@ public static class QuartzServiceConfiguration
             q.AddTriggerListener<RetryTriggerListener>();
             q.AddSchedulerListener<SchedulerListener>();
 
-            q.AddCalendar(IsraelCalendar.Name, new IsraelCalendar(), replace: true, updateTriggers: false);
-            q.AddCalendar(DefaultCalendar.Name, new DefaultCalendar(), replace: true, updateTriggers: false);
+            var calendarOptions = new AddCalendarOptions { Replace = true, UpdateTriggers = false };
+            q.AddCalendar(IsraelCalendar.Name, new IsraelCalendar(), calendarOptions);
+            q.AddCalendar(DefaultCalendar.Name, new DefaultCalendar(), calendarOptions);
             foreach (var item in CalendarInfo.Items)
             {
                 if (string.Equals(item.Key, IsraelCalendar.Name, StringComparison.OrdinalIgnoreCase)) { continue; }
                 if (string.Equals(item.Key, DefaultCalendar.Name, StringComparison.OrdinalIgnoreCase)) { continue; }
                 var cal = new GlobalCalendar { Name = item.Key, Key = item.Value };
-                q.AddCalendar(item.Key, cal, replace: true, updateTriggers: false);
+                q.AddCalendar(item.Key, cal, calendarOptions);
             }
 
-            q.UsePersistentStore(x =>
+            q.UsePersistentStore(ps =>
             {
-                x.PerformSchemaValidation = true; // default
+                ps.UseNewtonsoftJsonSerializer(json =>
+                {
+                    json.AddCalendarSerializer(new DefaultCalendarSerializer());
+                    json.AddCalendarSerializer(new IsraelCalendarSerializer());
+                    json.AddCalendarSerializer(new GlobalCalendarSerializer());
+                });
 
-                x.RetryInterval = TimeSpan.FromSeconds(2);
-
-                // force job data map values to be considered as strings
-                // prevents nasty surprises if object is accidentally serialized and then
-                // serialization format breaks, defaults to false
-                x.UseProperties = true;
+                ps.ConfigureStore(options =>
+                {
+                    options.ClusterObserver = AppSettings.Cluster.Clustering;
+                    options.DoubleCheckLockMisfireHandler = true;
+                    options.SchemaProvisioning = SchemaProvisioning.Validate;
+                    options.DbRetryInterval = TimeSpan.FromSeconds(2);
+                    options.StoreJobDataAsStrings = true;
+                });
 
                 if (AppSettings.Cluster.Clustering)
                 {
-                    x.UseClustering(x =>
+                    ps.UseClustering(cluster =>
                     {
-                        x.CheckinInterval = AppSettings.Cluster.CheckinInterval;
-                        x.CheckinMisfireThreshold = AppSettings.Cluster.CheckinMisfireThreshold;
+                        cluster.CheckinInterval = AppSettings.Cluster.CheckinInterval;
+                        cluster.CheckinMisfireThreshold = AppSettings.Cluster.CheckinMisfireThreshold;
+                        cluster.Enabled = true;
                     });
                 }
 
-                DbFactory.QuartzUsePersistentStore(x);
+                DbFactory.QuartzUsePersistentStore(ps);
 
                 // this requires Quartz.Serialization.Json NuGet package
-                x.UseNewtonsoftJsonSerializer();
+                ps.UseNewtonsoftJsonSerializer();
             });
         });
+
+        // WaitForJobsToComplete is still capped by the host's shutdown timeout
+        services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(120));
 
         services.AddQuartzHostedService(options =>
         {

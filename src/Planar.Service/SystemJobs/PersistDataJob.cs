@@ -1,11 +1,13 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Planar.API.Common.Entities;
 using Planar.Common;
 using Planar.Service.Data;
 using Planar.Service.General;
 using Polly;
 using Quartz;
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using TimeSpanConverter;
@@ -45,19 +47,7 @@ public sealed class PersistDataJob(IServiceScopeFactory scopeFactory, ILogger<Pe
     {
         using var scope = scopeFactory.CreateScope();
         var schedulerUtil = scope.ServiceProvider.GetRequiredService<SchedulerUtil>();
-        var runningJobs = await schedulerUtil.GetPersistanceRunningJobsInfo(cancellationToken);
-
-        if (AppSettings.Cluster.Clustering)
-        {
-            var clusterUtil = scope.ServiceProvider.GetRequiredService<ClusterUtil>();
-            var clusterRunningJobs = await clusterUtil.GetPersistenceRunningJobsInfo(cancellationToken);
-            runningJobs ??= [];
-
-            if (clusterRunningJobs != null)
-            {
-                runningJobs.AddRange(clusterRunningJobs);
-            }
-        }
+        var runningJobs = new List<PersistanceRunningJobInfo>();
 
         if (runningJobs.Count == 0) { return; }
 

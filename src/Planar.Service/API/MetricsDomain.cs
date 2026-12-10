@@ -6,6 +6,7 @@ using Planar.Service.Model;
 using Planar.Service.Model.DataObjects;
 using Planar.Service.SystemJobs;
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Planar.Service.API;
@@ -62,7 +63,7 @@ public class MetricsDomain(IServiceProvider serviceProvider) : BaseJobBL<Metrics
     public async Task<MaxConcurrentExecution> GetMaxConcurrentExecution(MaxConcurrentExecutionRequest request)
     {
         ResetRequestHours(request);
-        var max = await DataLayer.GetMaxConcurrentExecution(request);
+        var max = await DataLayer.GetMaxConcurrentExecution(request, CancellationToken.None);
         var cluster = Resolve<ClusterDomain>();
         var total = await cluster.MaxConcurrency();
         var percentage = max * 1.0 / total;

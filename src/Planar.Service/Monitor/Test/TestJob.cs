@@ -8,7 +8,7 @@ namespace Planar.Service.Monitor.Test
     {
         public TestJob()
         {
-            IDictionary<string, object> dict = new Dictionary<string, object>
+            IDictionary<string, object?> dict = new Dictionary<string, object?>
             {
                 { Consts.JobId, "fis4enyy1yp" },
                 {Consts.Author, "Some Author" }
@@ -33,14 +33,16 @@ namespace Planar.Service.Monitor.Test
 
         public bool RequestsRecovery => false;
 
+        JobType IJobDetail.JobType => JobType;
+
         public IJobDetail Clone()
         {
             return this;
         }
 
-        public JobBuilder GetJobBuilder()
+        public IJobDetail WithJobData(JobDataMap jobDataMap)
         {
-            throw new NotImplementedException();
+            return this;
         }
     }
 }

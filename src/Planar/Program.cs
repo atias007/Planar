@@ -1,4 +1,5 @@
 using Planar.Startup;
+using Quartz;
 using Serilog;
 using System;
 using System.Threading.Tasks;

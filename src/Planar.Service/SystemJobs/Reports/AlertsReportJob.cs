@@ -2,6 +2,7 @@
 using Microsoft.Extensions.Logging;
 using Planar.Service.Reports;
 using Quartz;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Planar.Service.SystemJobs;
@@ -11,8 +12,8 @@ public sealed class AlertsReportJob(IServiceScopeFactory serviceScope, ILogger<A
 {
     public static ReportNames ReportName => ReportNames.Alerts;
 
-    public async Task Execute(IJobExecutionContext context)
+    public async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
-        await SafeExecute<AlertsReport>(context, ReportName);
+        await SafeExecute<AlertsReport>(context, ReportName, cancellationToken);
     }
 }

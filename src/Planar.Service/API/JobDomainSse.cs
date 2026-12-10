@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Planar.Common;
 using Planar.Service.Exceptions;
 using Planar.Service.General;
+using Quartz;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -32,16 +33,7 @@ public class JobDomainSse(IServiceProvider serviceProvider) : BaseBL<JobDomainSs
     public async Task GetRunningLog(string instanceId, CommonSseContext context, CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(_fireInstanceId)) { return; }
-
-        try
-        {
-            await ValidateRunning(instanceId);
-        }
-        catch (RestNotFoundException)
-        {
-            await GetRunningLogFromClusterNode(instanceId, context, cancellationToken);
-            return;
-        }
+        await ValidateRunning(instanceId);
 
         lock (_runningInstanceIds)
         {
@@ -64,23 +56,6 @@ public class JobDomainSse(IServiceProvider serviceProvider) : BaseBL<JobDomainSs
             JobLogBroker.InterceptingLogMessage -= LogJobBroker_InterceptingLogMessage;
             PlanarBrokerService.InterceptingMessage -= PlanarBrokerService_InterceptingMessage;
             _runningInstanceIds.Remove(instanceId);
-        }
-    }
-
-    private async Task GetRunningLogFromClusterNode(string instanceId, CommonSseContext context, CancellationToken cancellationToken)
-    {
-        if (!AppSettings.Cluster.Clustering) { return; }
-
-        var reader = await ClusterUtil.GetRunningLog(instanceId);
-        if (reader == null) { return; }
-
-        context.Initialize();
-        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        cts.CancelAfter(_sseTimeout);
-
-        while (await reader.MoveNext(cancellationToken))
-        {
-            await context.WriteResponse(reader.Current, cts.Token);
         }
     }
 
@@ -134,20 +109,10 @@ public class JobDomainSse(IServiceProvider serviceProvider) : BaseBL<JobDomainSs
 
     private async Task ValidateRunning(string instanceId)
     {
-        var result = await SchedulerUtil.GetRunningJob(instanceId);
-        if (result == null && AppSettings.Cluster.Clustering)
-        {
-            result = await ClusterUtil.GetRunningJob(instanceId);
-        }
-
-        if (result == null)
-        {
-            throw new RestNotFoundException();
-        }
-
+        var result = await SchedulerUtil.GetRunningJob(instanceId) ?? throw new RestNotFoundException();
         var scheduler = await GetScheduler();
-        var localRunnings = await scheduler.GetCurrentlyExecutingJobs();
-        _ = localRunnings.FirstOrDefault(x => x.FireInstanceId == instanceId)
+        var localRunnings = await scheduler.QueryFireInstances(new FireInstanceQuery { Take = PagedQuery.All });
+        _ = localRunnings.Items.FirstOrDefault(x => x.FireInstanceId == instanceId)
             ?? throw new RestNotFoundException();
     }
 }

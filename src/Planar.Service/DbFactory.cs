@@ -12,16 +12,16 @@ namespace Planar.Service;
 
 internal static class DbFactory
 {
-    public static void QuartzUsePersistentStore(SchedulerBuilder.PersistentStoreOptions configure)
+    public static void QuartzUsePersistentStore(IPersistentStoreBuilder builder)
     {
         switch (AppSettings.Database.ProviderName)
         {
             case DbProviders.SqlServer:
-                configure.UseSqlServer(AppSettings.Database.ConnectionString ?? string.Empty);
+                builder.UseSqlServer(AppSettings.Database.ConnectionString ?? string.Empty);
                 break;
 
             case DbProviders.Sqlite:
-                configure.UseMicrosoftSQLite(AppSettings.Database.ConnectionString ?? string.Empty);
+                builder.UseSqlite(AppSettings.Database.ConnectionString ?? string.Empty);
                 break;
 
             default:

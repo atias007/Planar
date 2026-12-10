@@ -17,7 +17,7 @@ public abstract class ProcessJob(
     JobMonitorUtil jobMonitorUtil,
     IClusterUtil clusterUtil) : BaseProcessJob<ProcessJobProperties>(logger, dataLayer, jobMonitorUtil, clusterUtil)
 {
-    public override async Task Execute(IJobExecutionContext context)
+    public override async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         try
         {

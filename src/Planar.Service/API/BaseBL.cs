@@ -262,7 +262,7 @@ public abstract class BaseBL<TBusinessLayer>(IServiceProvider serviceProvider)
         return RoleHelper.GetRoleValue(strValue);
     }
 
-    protected async Task<IScheduler> GetScheduler() => await _schedulerUtil.SchedulerFactory.GetScheduler();
+    protected async Task<IScheduler> GetScheduler(CancellationToken cancellationToken = default) => await _schedulerUtil.SchedulerFactory.GetScheduler(cancellationToken);
 
     protected T Resolve<T>()
         where T : notnull

@@ -45,7 +45,7 @@ public abstract class PlanarJob(
     private PlanarJobExecutionException? _executionException;
     private readonly List<PlanarJobException> _jobActionExceptions = [];
 
-    public override async Task Execute(IJobExecutionContext context)
+    public override async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         try
         {

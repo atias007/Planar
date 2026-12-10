@@ -18,7 +18,7 @@ public partial class RestJob(
     JobMonitorUtil jobMonitorUtil,
     IClusterUtil clusterUtil) : BaseCommonJob<RestJobProperties>(logger, dataLayer, jobMonitorUtil, clusterUtil)
 {
-    public override async Task Execute(Quartz.IJobExecutionContext context)
+    public override async ValueTask Execute(Quartz.IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         try
         {

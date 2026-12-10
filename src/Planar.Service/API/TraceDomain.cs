@@ -4,6 +4,7 @@ using Planar.Service.Exceptions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Planar.Service.API;
@@ -56,7 +57,7 @@ public class TraceDomain(IServiceProvider serviceProvider) : BaseLazyBL<TraceDom
     public async Task<CounterResponse> GetTraceCounter(CounterRequest request)
     {
         var result = new CounterResponse();
-        var data = await DataLayer.GetTraceCounter(request);
+        var data = await DataLayer.GetTraceCounter(request, CancellationToken.None);
         var list = new List<StatisticsCountItem>
         {
             new() { Label = nameof(data.Fatal), Count = data?.Fatal  ?? 0},

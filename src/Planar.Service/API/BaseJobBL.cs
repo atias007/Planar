@@ -275,10 +275,6 @@ public class BaseJobBL<TDomain, TData>(IServiceProvider serviceProvider) : BaseL
     protected async Task ValidateJobNotRunning(JobKey jobKey)
     {
         var isRunning = await SchedulerUtil.IsJobRunning(jobKey);
-        if (AppSettings.Cluster.Clustering)
-        {
-            isRunning = isRunning || await ClusterUtil.IsJobRunning(jobKey);
-        }
 
         if (isRunning)
         {
@@ -290,10 +286,6 @@ public class BaseJobBL<TDomain, TData>(IServiceProvider serviceProvider) : BaseL
     protected async Task ValidateTriggerNotRunning(TriggerKey triggerKey)
     {
         var isRunning = await SchedulerUtil.IsTriggerRunning(triggerKey);
-        if (AppSettings.Cluster.Clustering)
-        {
-            isRunning = isRunning || await ClusterUtil.IsTriggerRunning(triggerKey);
-        }
 
         if (isRunning)
         {

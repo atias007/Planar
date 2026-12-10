@@ -13,34 +13,17 @@ using System.Threading.Tasks;
 
 namespace Planar.Service.Listeners;
 
-public class RetryTriggerListener(IServiceScopeFactory serviceScopeFactory, ILogger<RetryTriggerListener> logger) : BaseListener<RetryTriggerListener>(serviceScopeFactory, logger), ITriggerListener
+public class RetryTriggerListener(IServiceScopeFactory serviceScopeFactory, ILogger<RetryTriggerListener> logger) :
+    BaseListener<RetryTriggerListener>(serviceScopeFactory, logger), ITriggerListener
 {
     public string Name => nameof(RetryTriggerListener);
 
-    public Task TriggerComplete(ITrigger trigger, IJobExecutionContext context, SchedulerInstruction triggerInstructionCode, CancellationToken cancellationToken = default)
+    ValueTask ITriggerListener.TriggerComplete(ITrigger trigger, IJobExecutionContext context, SchedulerInstruction triggerInstructionCode, CancellationToken cancellationToken)
     {
-        return Task.Run(() =>
-            {
-                TriggerCompleteInner(trigger, context, cancellationToken);
-            }, cancellationToken);
+        return TriggerCompleteInner(trigger, context, cancellationToken);
     }
 
-    public Task TriggerFired(ITrigger trigger, IJobExecutionContext context, CancellationToken cancellationToken = default)
-    {
-        return Task.CompletedTask;
-    }
-
-    public Task TriggerMisfired(ITrigger trigger, CancellationToken cancellationToken = default)
-    {
-        return Task.CompletedTask;
-    }
-
-    public Task<bool> VetoJobExecution(ITrigger trigger, IJobExecutionContext context, CancellationToken cancellationToken = default)
-    {
-        return Task.FromResult(false);
-    }
-
-    private void TriggerCompleteInner(ITrigger trigger, IJobExecutionContext context, CancellationToken cancellationToken = default)
+    private async ValueTask TriggerCompleteInner(ITrigger trigger, IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -110,32 +93,30 @@ public class RetryTriggerListener(IServiceScopeFactory serviceScopeFactory, ILog
 
             var retryTrigger = retryBuilder.Build();
 
-            ScheduleJob(retryTrigger, context, cancellationToken);
+            await ScheduleJob(retryTrigger, context, cancellationToken);
             SafeScan(MonitorEvents.ExecutionRetry, context);
         }
         catch (Exception ex)
         {
-            LogCritical(nameof(TriggerComplete), ex);
+            LogCritical("TriggerComplete", ex);
         }
     }
 
-    private static void ScheduleJob(ITrigger trigger, IJobExecutionContext context, CancellationToken cancellationToken = default)
+    private static async Task ScheduleJob(ITrigger trigger, IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         try
         {
-            context.Scheduler.ScheduleJob(trigger, cancellationToken).Wait(cancellationToken);
+            await context.Scheduler.ScheduleJob(trigger, new ScheduleJobOptions { Replace = false }, cancellationToken);
         }
         catch
         {
             // Check if trigger with same name already exists
-            var exists = context.Scheduler.GetTrigger(trigger.Key, cancellationToken);
+            var exists = await context.Scheduler.GetTrigger(trigger.Key, cancellationToken);
             if (exists != null)
             {
                 // DO NOHING //
                 return;
             }
-
-            throw;
         }
     }
 }

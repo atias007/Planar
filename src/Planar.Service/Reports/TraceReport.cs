@@ -6,6 +6,7 @@ using Planar.Service.Model.DataObjects;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Planar.Service.Reports
@@ -14,10 +15,10 @@ namespace Planar.Service.Reports
     {
         public override string ReportName => "Trace";
 
-        public override async Task<string> Generate(DateScope dateScope)
+        public override async Task<string> Generate(DateScope dateScope, CancellationToken cancellationToken)
         {
-            var traceTask = GetTrace(dateScope);
-            var countersTask = GetTraceCounters(dateScope);
+            var traceTask = GetTrace(dateScope, cancellationToken);
+            var countersTask = GetTraceCounters(dateScope, cancellationToken);
             var traceTable = GetTraceTable(await traceTask);
 
             var main = GetMainTemplate();
@@ -78,7 +79,7 @@ namespace Planar.Service.Reports
             return row;
         }
 
-        private async Task<TraceStatusDto> GetTraceCounters(DateScope dateScope)
+        private async Task<TraceStatusDto> GetTraceCounters(DateScope dateScope, CancellationToken cancellationToken)
         {
             using var scope = ServiceScope.CreateScope();
             var traceData = scope.ServiceProvider.GetRequiredService<ITraceData>();
@@ -87,10 +88,10 @@ namespace Planar.Service.Reports
                 FromDate = dateScope.From,
                 ToDate = dateScope.To
             };
-            return await traceData.GetTraceCounter(counterRequest) ?? new TraceStatusDto();
+            return await traceData.GetTraceCounter(counterRequest, cancellationToken) ?? new TraceStatusDto();
         }
 
-        private async Task<IEnumerable<LogDetails>> GetTrace(DateScope dateScope)
+        private async Task<IEnumerable<LogDetails>> GetTrace(DateScope dateScope, CancellationToken cancellationToken)
         {
             using var scope = ServiceScope.CreateScope();
             var traceData = scope.ServiceProvider.GetRequiredService<ITraceData>();
@@ -103,7 +104,7 @@ namespace Planar.Service.Reports
                 Ascending = true
             };
 
-            var response = await traceData.GetTraceForReport(request);
+            var response = await traceData.GetTraceForReport(request, cancellationToken);
             return response.Data ?? [];
         }
     }

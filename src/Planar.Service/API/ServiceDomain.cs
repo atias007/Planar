@@ -11,6 +11,7 @@ using Planar.Service.Exceptions;
 using Planar.Service.General;
 using Planar.Service.General.Hash;
 using Planar.Service.Model;
+using Quartz;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -239,8 +240,8 @@ public class ServiceDomain(IServiceProvider serviceProvider) : BaseLazyBL<Servic
     public async Task<List<string>> GetCalendars()
     {
         var scheduler = await GetScheduler();
-        var list = (await scheduler.GetCalendarNames()).ToList();
-        return list;
+        var list = (await scheduler.QueryCalendarNames(new Quartz.CalendarQuery { Take = PagedQuery.All })).Items;
+        return list.ToList();
     }
 
     public async Task HaltScheduler()

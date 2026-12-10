@@ -102,9 +102,9 @@ public class JobController(JobDomain bl) : BaseController<JobDomain>(bl)
     [EndpointDescription("Get all jobs")]
     [EndpointSummary("Get All Jobs")]
     [OkJsonResponse(typeof(PagingResponse<JobBasicDetails>))]
-    public async Task<ActionResult<PagingResponse<JobBasicDetails>>> GetAll([FromQuery] GetAllJobsRequest request)
+    public async Task<ActionResult<PagingResponse<JobBasicDetails>>> GetAll([FromQuery] GetAllJobsRequest request, CancellationToken cancellationToken)
     {
-        var result = await BusinesLayer.GetAll(request);
+        var result = await BusinesLayer.GetAll(request, cancellationToken);
         return Ok(result);
     }
 

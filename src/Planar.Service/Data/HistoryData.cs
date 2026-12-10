@@ -59,9 +59,9 @@ public interface IHistoryData : IBaseDataLayer
 
     Task<int> GetHistoryStatusById(long id);
 
-    Task<(IEnumerable<HistorySummary>, int)> GetHistorySummary(GetSummaryRequest request);
+    Task<(IEnumerable<HistorySummary>, int)> GetHistorySummary(GetSummaryRequest request, CancellationToken cancellationToken = default);
 
-    Task<PagingResponse<HistoryLastLog>> GetLastHistoryCallForJob(GetLastHistoryCallForJobRequest request);
+    Task<PagingResponse<HistoryLastLog>> GetLastHistoryCallForJob(GetLastHistoryCallForJobRequest request, CancellationToken cancellationToken);
 
     Task<IEnumerable<string>> GetLastHistoryJobIds(CancellationToken cancellationToken);
 
@@ -92,7 +92,7 @@ public class HistoryData(PlanarContext context) : BaseDataLayer(context)
 {
 #pragma warning disable S3776 // Cognitive Complexity of methods should not be too high
 
-    public async Task<(IEnumerable<HistorySummary>, int)> GetHistorySummary(GetSummaryRequest request)
+    public async Task<(IEnumerable<HistorySummary>, int)> GetHistorySummary(GetSummaryRequest request, CancellationToken cancellationToken = default)
 #pragma warning restore S3776 // Cognitive Complexity of methods should not be too high
     {
         var fromDate = request.FromDate;
@@ -121,14 +121,14 @@ public class HistoryData(PlanarContext context) : BaseDataLayer(context)
             .ThenBy(item => item.JobName)
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         // Second SQL Query (converted to LINQ) - Counting the total number of groups
         var totalRuns = await _context.JobInstanceLogs
             .Where(log => (fromDate == null || log.StartDate > fromDate) &&
                           (toDate == null || log.StartDate <= toDate))
             .GroupBy(log => new { log.JobId, log.JobName, log.JobGroup, log.JobType })
-            .CountAsync();
+            .CountAsync(cancellationToken);
 
         return (summary, totalRuns);
     }
@@ -484,7 +484,7 @@ public class HistoryData(PlanarContext context) : BaseDataLayer(context)
         return result;
     }
 
-    public async Task<PagingResponse<HistoryLastLog>> GetLastHistoryCallForJob(GetLastHistoryCallForJobRequest request)
+    public async Task<PagingResponse<HistoryLastLog>> GetLastHistoryCallForJob(GetLastHistoryCallForJobRequest request, CancellationToken cancellationToken)
     {
         var last = _context.HistoryLastLogs.AsNoTracking();
         if (request.JobId.HasValue()) { last = last.Where(l => l.JobId == request.JobId); }
@@ -498,7 +498,7 @@ public class HistoryData(PlanarContext context) : BaseDataLayer(context)
 
         var result = await last
             .OrderByDescending(l => l.StartDate)
-            .ToPagingListAsync(request);
+            .ToPagingListAsync(request, cancellationToken);
 
         return result;
     }
@@ -555,7 +555,7 @@ public class HistoryData(PlanarContext context) : BaseDataLayer(context)
                 .SetProperty(l => l.Log, log.Log)
                 .SetProperty(l => l.Exception, log.Exception)
                 .SetProperty(l => l.Duration, log.Duration)
-                );
+                , cancellationToken);
     }
 
     public async Task SetAnomaly(JobInstanceLog jobInstance)

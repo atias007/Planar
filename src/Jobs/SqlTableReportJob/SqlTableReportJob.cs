@@ -24,7 +24,7 @@ public abstract class SqlTableReportJob(
 {
     private readonly IGroupDataLayer _groupData = groupData;
 
-    public override async Task Execute(IJobExecutionContext context)
+    public override async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -109,7 +109,7 @@ public abstract class SqlTableReportJob(
         {
             if (string.IsNullOrWhiteSpace(groupName))
             {
-throw new SqlTableReportJobException("No distribution group is defined in this job");
+                throw new SqlTableReportJobException("No distribution group is defined in this job");
             }
 
             var users = await GetUsersInner(groupName);

@@ -15,6 +15,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Planar.Service.API;
@@ -62,9 +63,9 @@ public partial class JobDomain
     private static async Task DeleteJobStatistics(IMetricsData dal, string jobId)
     {
         var s1 = new JobDurationStatistic { JobId = jobId };
-        await dal.DeleteJobStatistic(s1);
+        await dal.DeleteJobStatistic(s1, CancellationToken.None);
         var s2 = new JobEffectedRowsStatistic { JobId = jobId };
-        await dal.DeleteJobStatistic(s2);
+        await dal.DeleteJobStatistic(s2, CancellationToken.None);
     }
 
     private async Task DeleteMonitorOfJob(IMonitorData dal, JobKey jobKey)
@@ -181,22 +182,22 @@ public partial class JobDomain
         return allGroups.Contains(jobGroup);
     }
 
-    private async Task<JobBasicDetails> MapJobDetailsSlim(IJobDetail source)
+    private async Task<JobBasicDetails> MapJobDetailsSlim(IJobDetail source, CancellationToken cancellationToken)
     {
         var target = new JobBasicDetails();
         SchedulerUtil.MapJobRowDetails(source, target);
-        var scheduler = await GetScheduler();
+        var scheduler = await GetScheduler(cancellationToken);
         target.Active = await JobHelper.GetJobActiveMode(scheduler, source.Key);
         target.AutoResume = await AutoResumeJobUtil.GetAutoResumeDate(scheduler, source.Key);
         return target;
     }
 
-    private async Task<JobDetails> MapJobDetails(IJobDetail source, JobDataMap? dataMap = null)
+    private async Task<JobDetails> MapJobDetails(IJobDetail source, JobDataMap? dataMap = null, CancellationToken cancellationToken = default)
     {
         var target = new JobDetails();
         SchedulerUtil.MapJobRowDetails(source, target);
         target.Active = await GetJobActiveMode(source.Key);
-        var scheduler = await GetScheduler();
+        var scheduler = await GetScheduler(cancellationToken);
         target.AutoResume = await AutoResumeJobUtil.GetAutoResumeDate(scheduler, source.Key);
 
         dataMap ??= source.JobDataMap;

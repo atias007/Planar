@@ -72,6 +72,8 @@ namespace Planar.Service.Monitor.Test
 
         public CancellationToken CancellationToken => default;
 
+        public int RetryAttempt => 0;
+
         public object Get(object key)
         {
             throw new NotImplementedException();

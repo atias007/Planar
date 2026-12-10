@@ -11,6 +11,7 @@ using Planar.Validation.Attributes;
 using System.ComponentModel.DataAnnotations;
 using System.Net;
 using System.Net.Mime;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Planar.Controllers;
@@ -188,9 +189,9 @@ public class HistoryController(HistoryDomain bl) : BaseController<HistoryDomain>
     [EndpointSummary("Get Last Running Of Each Job")]
     [OkJsonResponse(typeof(PagingResponse<JobHistory>))]
     [BadRequestResponse]
-    public async Task<ActionResult<PagingResponse<JobLastRun>>> GetLastHistoryCallForJob([FromQuery] GetLastHistoryCallForJobRequest request)
+    public async Task<ActionResult<PagingResponse<JobLastRun>>> GetLastHistoryCallForJob([FromQuery] GetLastHistoryCallForJobRequest request, CancellationToken cancellationToken)
     {
-        var result = await BusinesLayer.GetLastHistoryCallForJob(request);
+        var result = await BusinesLayer.GetLastHistoryCallForJob(request, cancellationToken);
         return Ok(result);
     }
 
@@ -201,9 +202,9 @@ public class HistoryController(HistoryDomain bl) : BaseController<HistoryDomain>
     [EndpointSummary("Get Summary Of Last Running Jobs")]
     [OkJsonResponse(typeof(PagingResponse<HistorySummary>))]
     [BadRequestResponse]
-    public async Task<ActionResult<PagingResponse<HistorySummary>>> GetHistorySummary([FromQuery] GetSummaryRequest request)
+    public async Task<ActionResult<PagingResponse<HistorySummary>>> GetHistorySummary([FromQuery] GetSummaryRequest request, CancellationToken cancellationToken)
     {
-        var result = await BusinesLayer.GetHistorySummary(request);
+        var result = await BusinesLayer.GetHistorySummary(request, cancellationToken);
         return Ok(result);
     }
 

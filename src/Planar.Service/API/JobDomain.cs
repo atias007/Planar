@@ -231,7 +231,8 @@ public partial class JobDomain(
         if (info.JobDetails == null) { return; }
 
         ValidateDataKeyExists(info.JobDetails, key, id);
-        var auditValue = PlanarConvert.ToString(info.JobDetails.JobDataMap[key]);
+        info.JobDetails.JobDataMap.TryGetValue(key, out object? value);
+        var auditValue = PlanarConvert.ToString(value);
         info.JobDetails.JobDataMap.Remove(key);
 
         var pausedTriggers = await GetPausedTriggers(info.JobKey);
@@ -333,7 +334,7 @@ public partial class JobDomain(
             var jobDetails = await JobKeyHelper.ValidateJobExists(jobKey);
             dataRequest.JobDetail = jobDetails;
 
-            var scheduler = await GetScheduler();
+            var scheduler = await GetScheduler(cancellationToken);
             if (dataRequest.TriggersData.Count == 0) { continue; }
             var triggers = await scheduler.GetTriggersOfJob(jobKey, cancellationToken);
             dataRequest.Triggers = triggers;
@@ -470,12 +471,8 @@ public partial class JobDomain(
     public async Task<bool> Cancel(FireInstanceIdRequest request)
     {
         var stop = await SchedulerUtil.StopRunningJob(request.FireInstanceId);
-        if (AppSettings.Cluster.Clustering && !stop)
-        {
-            stop = await ClusterUtil.StopRunningJob(request.FireInstanceId);
-        }
 
-        if (!stop && !await SchedulerUtil.IsRunningInstanceExistOnLocal(request.FireInstanceId))
+        if (!stop)
         {
             throw new RestNotFoundException($"instance id '{request.FireInstanceId}' is not running");
         }
@@ -514,7 +511,7 @@ public partial class JobDomain(
         return result;
     }
 
-    public async Task<PagingResponse<JobBasicDetails>> GetAll(GetAllJobsRequest request)
+    public async Task<PagingResponse<JobBasicDetails>> GetAll(GetAllJobsRequest request, CancellationToken cancellationToken)
     {
         var resolver = Resolve<JobDetailsResolver>();
         IEnumerable<IJobDetail> jobs = (request.JobCategory switch
@@ -544,7 +541,7 @@ public partial class JobDomain(
 
         // fill IsActive property
         var jobList = jobs
-            .Select(async j => await MapJobDetailsSlim(j))
+            .Select(async j => await MapJobDetailsSlim(j, cancellationToken))
             .Select(t => t.Result);
 
         // filter by active
@@ -578,10 +575,10 @@ public partial class JobDomain(
         return result;
     }
 
-    public async Task<IEnumerable<JobAuditDto>> GetAuditsForReport(DateScope dateScope)
+    public async Task<IEnumerable<JobAuditDto>> GetAuditsForReport(DateScope dateScope, CancellationToken cancellationToken)
     {
         var query = DataLayer.GetAuditsForReport(dateScope);
-        var result = await Mapper.ProjectTo<JobAuditDto>(query).ToListAsync();
+        var result = await Mapper.ProjectTo<JobAuditDto>(query).ToListAsync(cancellationToken);
         return result;
     }
 
@@ -793,17 +790,6 @@ public partial class JobDomain(
     public async Task<List<RunningJobDetails>> GetRunning()
     {
         var result = await SchedulerUtil.GetRunningJobs();
-        if (AppSettings.Cluster.Clustering)
-        {
-            var clusterResult = await ClusterUtil.GetRunningJobs();
-            result ??= [];
-
-            if (clusterResult != null)
-            {
-                result.AddRange(clusterResult);
-            }
-        }
-
         result = [.. result.Where(r => r.Group != Consts.PlanarSystemGroup)];
 
         FillEstimatedEndTime(result);
@@ -814,10 +800,6 @@ public partial class JobDomain(
     public async Task<RunningJobDetails> GetRunning(string instanceId)
     {
         var result = await SchedulerUtil.GetRunningJob(instanceId);
-        if (result == null && AppSettings.Cluster.Clustering)
-        {
-            result = await ClusterUtil.GetRunningJob(instanceId);
-        }
 
         if (result == null)
         {
@@ -831,15 +813,11 @@ public partial class JobDomain(
 
     public async Task<RunningJobData> GetRunningData(string instanceId)
     {
-        var result = await SchedulerUtil.GetRunningData(instanceId);
+        // TODO: load data from db
+        var result = new RunningJobData();
         if (result != null)
         {
             return result;
-        }
-
-        if (AppSettings.Cluster.Clustering)
-        {
-            result = await ClusterUtil.GetRunningData(instanceId);
         }
 
         if (result == null)

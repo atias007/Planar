@@ -221,7 +221,7 @@ public class ConfigDomain(IServiceProvider serviceProvider) : BaseLazyBL<ConfigD
         var response = await ApplyChanges(requests);
 
         // Save changes
-        await DataLayer.SaveChangesAsync();
+        await DataLayer.SaveChangesAsync(httpContext.RequestAborted);
 
         // Clear cache
         await Flush(httpContext.RequestAborted);

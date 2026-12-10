@@ -325,13 +325,13 @@ internal partial class MonitorService(IServiceProvider serviceProvider, IService
             case MonitorEvents.ExecutionEndWithEffectedRowsGreaterThanxInyHours:
                 if (args.JobId == null) { return false; }
                 var since1 = DateTime.Now.AddHours(-args.Args[1]);
-                var er1 = await dal.SumEffectedRowsForJob(args.JobId, since1);
+                var er1 = await dal.SumEffectedRowsForJob(args.JobId, since1, CancellationToken.None);
                 return er1 > args.Args[0];
 
             case MonitorEvents.ExecutionEndWithEffectedRowsLessThanxInyHours:
                 if (args.JobId == null) { return false; }
                 var since2 = DateTime.Now.AddHours(-args.Args[1]);
-                var er2 = await dal.SumEffectedRowsForJob(args.JobId, since2);
+                var er2 = await dal.SumEffectedRowsForJob(args.JobId, since2, CancellationToken.None);
                 return er2 < args.Args[0];
 
             case MonitorEvents.ExecutionDurationGreaterThanxMinutes:
@@ -391,12 +391,13 @@ internal partial class MonitorService(IServiceProvider serviceProvider, IService
         foreach (var hook in monitorAction.MonitorActionsHooks)
         {
             if (string.IsNullOrWhiteSpace(hook.Hook)) { continue; }
-            var hookInstance = ServiceUtil.MonitorHooks.TryGetAndReturn(hook.Hook);
-            if (hookInstance == null)
+
+            if (!ServiceUtil.MonitorHooks.TryGetValue(hook.Hook, out var hookInstance))
             {
                 _logger.LogWarning("hook {Hook} in monitor item id: {Id}, title: {Title} does not exist", hook.Hook, monitorAction.Id, monitorAction.Title);
                 continue;
             }
+
             result.Add(hookInstance);
         }
         return result;

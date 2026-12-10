@@ -10,6 +10,7 @@ using Planar.Service.Data;
 using Planar.Service.Exceptions;
 using Planar.Service.Model;
 using Planar.Service.Monitor;
+using Quartz;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -175,7 +176,7 @@ public partial class JobDomain
         var scheduler = await GetScheduler();
         await using var scope = ServiceProvider.CreateAsyncScope();
         var dataLayer = scope.ServiceProvider.GetRequiredService<IJobData>();
-        await scheduler.ScheduleJob(metadata.OldJobDetails, metadata.OldTriggers, true);
+        await scheduler.ScheduleJob(metadata.OldJobDetails, metadata.OldTriggers, Quartz.ScheduleJobOptions.Replacing);
         await scheduler.PauseJob(metadata.JobKey);
         await dataLayer.UpdateJobProperty(property);
     }
@@ -253,7 +254,7 @@ public partial class JobDomain
         // ScheduleJob
         try
         {
-            await scheduler.ScheduleJob(metadata.JobDetails, metadata.Triggers, true);
+            await scheduler.ScheduleJob(metadata.JobDetails, metadata.Triggers, Quartz.ScheduleJobOptions.Replacing);
         }
         catch (Exception ex)
         {
@@ -342,7 +343,7 @@ public partial class JobDomain
         var properties = await ValidateRequestProperties(request);
         ValidateGlobalConfigKeys(request);
         var scheduler = await GetScheduler();
-        metadata.JobKey = ValidateJobMetadata(request, scheduler);
+        metadata.JobKey = await ValidateJobMetadata(request, scheduler);
         ValidateSystemJob(metadata.JobKey);
         await JobKeyHelper.ValidateJobExists(metadata.JobKey);
         metadata.JobId =

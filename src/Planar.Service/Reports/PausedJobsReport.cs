@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Planar.Service.Reports
@@ -17,10 +18,10 @@ namespace Planar.Service.Reports
         {
         }
 
-        public override async Task<string> Generate(DateScope dateScope)
+        public override async Task<string> Generate(DateScope dateScope, CancellationToken cancellationToken)
         {
-            var pausedTask = GetPausedTask();
-            var lastRunningTask = GetLastRunningTask();
+            var pausedTask = GetPausedTask(cancellationToken);
+            var lastRunningTask = GetLastRunningTask(cancellationToken);
             var pausedTable = GetPausedTable(await pausedTask, await lastRunningTask);
 
             var main = GetMainTemplate();
@@ -63,7 +64,7 @@ namespace Planar.Service.Reports
             return table;
         }
 
-        private async Task<IEnumerable<JobBasicDetails>> GetPausedTask()
+        private async Task<IEnumerable<JobBasicDetails>> GetPausedTask(CancellationToken cancellationToken)
         {
             using var scope = ServiceScope.CreateScope();
             var jobDomain = scope.ServiceProvider.GetRequiredService<JobDomain>();
@@ -74,11 +75,11 @@ namespace Planar.Service.Reports
                 Active = false
             };
 
-            var response = await jobDomain.GetAll(request);
+            var response = await jobDomain.GetAll(request, cancellationToken);
             return response.Data ?? new List<JobBasicDetails>();
         }
 
-        private async Task<IEnumerable<JobLastRun>> GetLastRunningTask()
+        private async Task<IEnumerable<JobLastRun>> GetLastRunningTask(CancellationToken cancellationToken)
         {
             using var scope = ServiceScope.CreateScope();
             var historyDomain = scope.ServiceProvider.GetRequiredService<HistoryDomain>();
@@ -88,7 +89,7 @@ namespace Planar.Service.Reports
                 PageSize = 1000
             };
 
-            var response = await historyDomain.GetLastHistoryCallForJob(request);
+            var response = await historyDomain.GetLastHistoryCallForJob(request, cancellationToken);
             return response.Data ?? new List<JobLastRun>();
         }
     }

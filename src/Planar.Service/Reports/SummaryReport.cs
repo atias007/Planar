@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Planar.Service.Reports
@@ -16,10 +17,10 @@ namespace Planar.Service.Reports
 
         public override string ReportName => "Summary";
 
-        public override async Task<string> Generate(DateScope dateScope)
+        public override async Task<string> Generate(DateScope dateScope, CancellationToken cancellationToken)
         {
-            var summaryTask = GetSummaryData(dateScope);
-            var concurrentTask = GetMaxConcurrentExecutionData(dateScope);
+            var summaryTask = GetSummaryData(dateScope, cancellationToken);
+            var concurrentTask = GetMaxConcurrentExecutionData(dateScope, cancellationToken);
             var summaryCounters = GetSummaryCounter(await summaryTask, await concurrentTask);
             var summaryTable = GetSummaryTable(await summaryTask);
 
@@ -99,7 +100,7 @@ namespace Planar.Service.Reports
             return result;
         }
 
-        private async Task<IEnumerable<HistorySummary>> GetSummaryData(DateScope dateScope)
+        private async Task<IEnumerable<HistorySummary>> GetSummaryData(DateScope dateScope, CancellationToken cancellationToken)
         {
             using var scope = ServiceScope.CreateScope();
             var historyDomain = scope.ServiceProvider.GetRequiredService<HistoryDomain>();
@@ -111,13 +112,13 @@ namespace Planar.Service.Reports
                 PageSize = 1000
             };
 
-            var response = await historyDomain.GetHistorySummary(request);
+            var response = await historyDomain.GetHistorySummary(request, cancellationToken);
             if (response.Data == null) { return Array.Empty<HistorySummary>(); }
 
             return response.Data.OrderBy(d => d.Author).ToList();
         }
 
-        private async Task<int> GetMaxConcurrentExecutionData(DateScope dateScope)
+        private async Task<int> GetMaxConcurrentExecutionData(DateScope dateScope, CancellationToken cancellationToken)
         {
             using var scope = ServiceScope.CreateScope();
             var metricsData = scope.ServiceProvider.GetRequiredService<IMetricsData>();
@@ -127,7 +128,7 @@ namespace Planar.Service.Reports
                 ToDate = dateScope.To,
             };
 
-            var response = await metricsData.GetMaxConcurrentExecution(request);
+            var response = await metricsData.GetMaxConcurrentExecution(request, cancellationToken);
             return response;
         }
     }

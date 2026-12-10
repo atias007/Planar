@@ -22,7 +22,7 @@ public abstract class SqlJob(
 {
     private readonly List<SqlJobException> _exceptions = [];
 
-    public override async Task Execute(IJobExecutionContext context)
+    public override async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         try
         {

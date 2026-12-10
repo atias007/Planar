@@ -20,7 +20,7 @@ public abstract class SequenceJob(
     private ResetEventWrapper? _resetEvent;
     private readonly List<(bool, string)> _logs = [];
 
-    public override async Task Execute(IJobExecutionContext context)
+    public override async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         try
         {

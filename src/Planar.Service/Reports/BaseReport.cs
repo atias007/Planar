@@ -4,26 +4,20 @@ using Planar.Common;
 using Planar.Common.Resources;
 using System;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Planar.Service.Reports
 {
-    public abstract class BaseReport
+    public abstract class BaseReport(IServiceScopeFactory serviceScope)
     {
-        private readonly IServiceScopeFactory _serviceScope;
-
-        protected BaseReport(IServiceScopeFactory serviceScope)
-        {
-            _serviceScope = serviceScope;
-        }
-
         public static string EmptyTableHtml => ResourceManager.GetResource(ResourceMembers.EmptyTable);
 
-        public IServiceScopeFactory ServiceScope => _serviceScope;
+        public IServiceScopeFactory ServiceScope => serviceScope;
 
         public abstract string ReportName { get; }
 
-        public abstract Task<string> Generate(DateScope dateScope);
+        public abstract Task<string> Generate(DateScope dateScope, CancellationToken cancellationToken);
 
         protected static string GetCounterText(int counter)
         {
