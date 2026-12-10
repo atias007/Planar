@@ -80,9 +80,9 @@ public sealed class JobLogBroker : IDisposable
         }
     }
 
-    public void AppendLog(LogLevel level, string messag)
+    public void AppendLog(LogLevel level, string message)
     {
-        var log = new LogEntity(level, messag);
+        var log = new LogEntity(level, message);
         LogData(log);
     }
 
@@ -188,11 +188,11 @@ public sealed class JobLogBroker : IDisposable
         }
     }
 
-    public void SafeAppendLog(LogLevel level, string messag)
+    public void SafeAppendLog(LogLevel level, string message)
     {
         try
         {
-            AppendLog(level, messag);
+            AppendLog(level, message);
         }
         catch (Exception)
         {
