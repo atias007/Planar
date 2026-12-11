@@ -32,11 +32,11 @@
 	  </None>
 	</ItemGroup>
 	<ItemGroup>
-		<PackageReference Include="SonarAnalyzer.CSharp" Version="10.35.0.4138">
+		<PackageReference Include="SonarAnalyzer.CSharp" Version="10.38.0.16364">
 		  <PrivateAssets>all</PrivateAssets>
 		  <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
-		<PackageReference Include="System.Text.Json" Version="10.0.14" />
+		<PackageReference Include="System.Text.Json" Version="10.0.16" />
 	</ItemGroup>
 	<ItemGroup>
 	  <ProjectReference Include="..\Planar.Common\Planar.Common.csproj" />

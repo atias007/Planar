@@ -50,7 +50,7 @@ namespace Planar.Job
                 for (int i = 0; i < 30; i++)
                 {
                     if (_jobInstances.IsEmpty) { break; }
-                    if (logger?.IsEnabled(LogLevel.Information) == true)
+                    if (logger?.IsEnabled(LogLevel.Information) ?? false)
                     {
                         logger.LogInformation("Wait for {Count} jobs to finish running", _jobInstances.Count);
                     }

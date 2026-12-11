@@ -274,7 +274,7 @@ where TProperties : class, IJobProperties, new()
         try
         {
             metadata = JobExecutionMetadata.GetInstance(context);
-            metadata.Progress = 100;
+            MessageBroker.Context.ReportProgress(100);
         }
         catch (Exception ex)
         {

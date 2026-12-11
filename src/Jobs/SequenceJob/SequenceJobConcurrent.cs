@@ -7,7 +7,6 @@ using Quartz;
 
 namespace Planar;
 
-[PersistJobDataAfterExecution]
 public class SequenceJobConcurrent(
     ILogger<SequenceJobConcurrent> logger,
     IJobPropertyDataLayer dataLayer,

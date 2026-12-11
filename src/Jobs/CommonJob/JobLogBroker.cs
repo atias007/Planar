@@ -219,10 +219,11 @@ public sealed class JobLogBroker : IDisposable
     {
         lock (Locker)
         {
+            if (Metadata.Progress == value) { return; }
             if (value > 100) { value = 100; }
             if (value < 0) { value = 0; }
-            if (Metadata.Progress == value) { return; }
             Metadata.Progress = value;
+            _context.ReportProgress(value, Metadata.ProgressText);
         }
 
         try

@@ -15,7 +15,6 @@ namespace Planar.Service.Monitor.Test
             var metadata = new JobExecutionMetadata
             {
                 EffectedRows = request.EffectedRows,
-                Progress = 100,
             };
 
             Result = metadata;
@@ -73,16 +72,6 @@ namespace Planar.Service.Monitor.Test
         public CancellationToken CancellationToken => default;
 
         public int RetryAttempt => 0;
-
-        public object Get(object key)
-        {
-            throw new NotImplementedException();
-        }
-
-        public void Put(object key, object objectValue)
-        {
-            throw new NotImplementedException();
-        }
 
         // ****** ATTENTION: any changes should reflect in Monitor Util ******
     }

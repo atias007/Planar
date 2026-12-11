@@ -65,10 +65,20 @@ public class JobExecutionMetadata
     }
 
     public int? EffectedRows { get; set; }
-
-    public byte Progress { get; set; }
-
+    public byte? Progress { get; set; }
+    public int ExceptionCount => _exceptions.Count;
     public bool HasWarnings { get; set; }
+
+    public string ProgressText
+    {
+        get
+        {
+            var ef = EffectedRows.HasValue ? EffectedRows.Value.ToString() : "N";
+            var ec = ExceptionCount.ToString();
+            var hw = HasWarnings ? "Y" : "N";
+            return $"{ef}|{ec}|{hw}";
+        }
+    }
 
     private static readonly Lock Locker = new();
 
@@ -85,15 +95,15 @@ public class JobExecutionMetadata
             return exceptions[0].ExceptionText ?? string.Empty;
         }
 
-        var seperator = string.Empty.PadLeft(80, '-');
+        var separator = string.Empty.PadLeft(80, '-');
         var sb = new StringBuilder();
         sb.AppendLine($"There is {exceptions.Count} aggregate exception");
         exceptions.ForEach(e => sb.AppendLine($"  - {e.Message}"));
-        sb.AppendLine(seperator);
+        sb.AppendLine(separator);
         exceptions.ForEach(e =>
         {
             sb.AppendLine(e.ExceptionText);
-            sb.AppendLine(seperator);
+            sb.AppendLine(separator);
         });
 
         return sb.ToString();
