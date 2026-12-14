@@ -1,17 +1,11 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Planar.API.Common.Entities;
 using Planar.Common;
-using Planar.Service.Data;
-using Planar.Service.General;
-using Polly;
 using Quartz;
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using TimeSpanConverter;
-using DbJobInstanceLog = Planar.Service.Model.JobInstanceLog;
 
 namespace Planar.Service.SystemJobs;
 
@@ -45,26 +39,26 @@ public sealed class PersistDataJob(IServiceScopeFactory scopeFactory, ILogger<Pe
 
     private async Task DoWork(CancellationToken cancellationToken)
     {
-        using var scope = scopeFactory.CreateScope();
-        var schedulerUtil = scope.ServiceProvider.GetRequiredService<SchedulerUtil>();
-        var runningJobs = new List<PersistanceRunningJobInfo>();
+        ////using var scope = scopeFactory.CreateScope();
+        ////var schedulerUtil = scope.ServiceProvider.GetRequiredService<SchedulerUtil>();
+        ////var runningJobs = new List<PersistanceRunningJobInfo>();
 
-        if (runningJobs.Count == 0) { return; }
+        ////if (runningJobs.Count == 0) { return; }
 
-        foreach (var context in runningJobs)
-        {
-            var log = new DbJobInstanceLog
-            {
-                InstanceId = context.InstanceId ?? Consts.Undefined,
-                Log = context.Log,
-                Exception = context.Exceptions,
-                Duration = context.Duration,
-            };
+        ////foreach (var context in runningJobs)
+        ////{
+        ////    var log = new DbJobInstanceLog
+        ////    {
+        ////        InstanceId = context.InstanceId ?? Consts.Undefined,
+        ////        Log = context.Log,
+        ////        Exception = context.Exceptions,
+        ////        Duration = context.Duration,
+        ////    };
 
-            var dal = scope.ServiceProvider.GetRequiredService<IHistoryData>();
-            await Policy.Handle<Exception>()
-                    .WaitAndRetryAsync(3, i => TimeSpan.FromSeconds(1 * i))
-                    .ExecuteAsync(() => dal?.PersistJobInstanceData(log, cancellationToken));
-        }
+        ////    var dal = scope.ServiceProvider.GetRequiredService<IHistoryData>();
+        ////    await Policy.Handle<Exception>()
+        ////            .WaitAndRetryAsync(3, i => TimeSpan.FromSeconds(1 * i))
+        ////            .ExecuteAsync(() => dal?.PersistJobInstanceData(log, cancellationToken));
+        ////}
     }
 }

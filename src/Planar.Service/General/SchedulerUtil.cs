@@ -278,9 +278,14 @@ public class SchedulerUtil(ISchedulerFactory schedulerFactory, SchedulerHealthCh
                 runningJobDetails.EffectedRows = effectedRows;
             }
 
-            if (parts.Length > 1 && int.TryParse(parts[1], out var progress))
+            if (parts.Length > 1 && int.TryParse(parts[1], out var exceptionCount))
             {
-                runningJobDetails.Progress = progress;
+                runningJobDetails.ExceptionsCount = exceptionCount;
+            }
+
+            if (parts.Length > 2 && char.TryParse(parts[2], out var hasWarning))
+            {
+                runningJobDetails.HasWarnings = hasWarning == 'Y';
             }
         }
         catch

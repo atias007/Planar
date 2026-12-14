@@ -20,6 +20,8 @@ namespace Planar.Job
         private readonly List<Exception> _exceptions = new List<Exception>();
         private readonly Stopwatch _stopWatch = new Stopwatch();
         private int? _effectedRows;
+        private int? _progress;
+        private int _counter;
 
         public BaseJobFactory(IJobExecutionContext context)
         {
@@ -185,26 +187,42 @@ namespace Planar.Job
             try
             {
                 _effectedRows = (_effectedRows ?? 0) + value;
-                await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.IncreaseEffectedRows, value);
+                if (
+                    (_counter > 1_000 && _counter <= 100_000 && _counter % 100 == 0) ||
+                    (_counter > 100_000 && _counter <= 1_000_000 && _counter % 1_000 == 0))
+                {
+                    await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.IncreaseEffectedRows, value);
+                }
             }
             finally
             {
                 _semaphoreSlim.Release();
             }
+
+            Interlocked.Increment(ref _counter);
         }
 
         public async Task SetEffectedRowsAsync(int value)
         {
+            if (_effectedRows == value) { return; }
+
             await _semaphoreSlim.WaitAsync(_context.CancellationToken);
             try
             {
                 _effectedRows = value;
-                await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.SetEffectedRows, value);
+                if (
+                    (_counter > 1_000 && _counter <= 100_000 && _counter % 100 == 0) ||
+                    (_counter > 100_000 && _counter <= 1_000_000 && _counter % 1_000 == 0))
+                {
+                    await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.SetEffectedRows, value);
+                }
             }
             finally
             {
                 _semaphoreSlim.Release();
             }
+
+            Interlocked.Increment(ref _counter);
         }
 
         #endregion EffectedRows
@@ -289,6 +307,8 @@ namespace Planar.Job
 
         public async Task UpdateProgressAsync(byte value)
         {
+            if (_progress == value) { return; }
+            _progress = value;
             await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.UpdateProgress, value);
         }
 

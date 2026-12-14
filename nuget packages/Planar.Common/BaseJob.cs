@@ -11,6 +11,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using YamlDotNet.Core.Tokens;
 using Timer = System.Timers.Timer;
 
 namespace Planar.Job
@@ -157,7 +158,7 @@ namespace Planar.Job
             finally
             {
                 await SendHealthCheckSignal(1);
-
+                await SafeSetEffectedRows();
                 _timeoutTimer?.Stop();
                 _timeoutCancelTokenSource?.Dispose();
                 _linkedCancelTokenSource?.Dispose();
@@ -172,6 +173,17 @@ namespace Planar.Job
                 if (PlanarJobCommon.Mode == RunningMode.Release) { SafeHandle(() => MqttClient.Connected -= MqttClient_Connected); }
                 if (PlanarJobCommon.Mode == RunningMode.Release && !_isHosted) { await SafeHandleAsync(() => MqttClient.StopAsync(_context.FireInstanceId)); }
             }
+        }
+
+        private async Task SafeSetEffectedRows()
+        {
+            await SafeHandleAsync(async () =>
+            {
+                if (PlanarJobCommon.Mode == RunningMode.Release)
+                {
+                    await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.SetEffectedRows, _baseJobFactory.EffectedRows);
+                }
+            });
         }
 
         private void LogEndExecute()

@@ -4,10 +4,12 @@ PLAN FOR V 1.8.*
 
 * each job make its own persistance (PersistanceRunningJobsInfo)
 * changes to runningJobDetails dto (client nuget)
-* jobdomain.GetRunningData read data from disk
-* retry machanism
-* progress event from listener
+-- jobdomain.GetRunningData read data from disk
+-- progress event from listener
 * sqlite migration
+* unit test: Limit queue with 20md of data
+* unit test: aggregate exception
+* unit test: 2m effected rows
 
 *** apply to reports
 *** apply to hooks

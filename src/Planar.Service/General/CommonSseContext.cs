@@ -31,23 +31,22 @@ public class CommonSseContext
     public async Task WriteResponse(GetRunningJobsLogReply reply, CancellationToken cancellationToken)
     {
         var log = new LogEntity { Message = reply.Log };
-        await WriteResponse(log, cancellationToken);
+        await WriteResponse(log.ToString(), cancellationToken);
     }
 
-    public async Task WriteResponse(LogEntity log, CancellationToken cancellationToken)
+    public async Task WriteResponse(string logText, CancellationToken cancellationToken)
     {
-        var text = log?.ToString();
-        if (string.IsNullOrEmpty(text)) { return; }
+        if (string.IsNullOrEmpty(logText)) { return; }
 
         if (_httpContext != null)
         {
-            await _httpContext.Response.WriteAsync($"data: {text}\n\n", cancellationToken: cancellationToken);
+            await _httpContext.Response.WriteAsync($"data: {logText}\n\n", cancellationToken: cancellationToken);
             await _httpContext.Response.Body.FlushAsync(cancellationToken);
         }
 
         if (_streamWriter != null)
         {
-            var reply = new GetRunningJobsLogReply { Log = text };
+            var reply = new GetRunningJobsLogReply { Log = logText };
             await _streamWriter.WriteAsync(reply, cancellationToken);
         }
     }

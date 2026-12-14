@@ -302,6 +302,28 @@ public class ClusterUtil(IServiceScopeFactory serviceScope, ILogger<ClusterUtil>
         }
     }
 
+    public async Task<IAsyncStreamReader<GetRunningJobsLogReply>?> GetRunningLog(string instanceId)
+    {
+        var nodes = await GetAllNodes();
+
+        foreach (var node in nodes)
+        {
+            if (node.IsCurrentNode) { continue; }
+
+            try
+            {
+                var reader = CallGetRunningLogs(node, instanceId);
+                return reader;
+            }
+            catch (RpcException ex)
+            {
+                _logger.LogError(ex, "fail to get running logs for fire instance id {InstanceId} data at remote cluster node {Server}:{Port}", instanceId, node.Server, node.ClusterPort);
+            }
+        }
+
+        return null;
+    }
+
     private static PlanarCluster.PlanarClusterClient GetClient(ClusterNode node)
     {
         const string schema = "http";
@@ -374,6 +396,15 @@ public class ClusterUtil(IServiceScopeFactory serviceScope, ILogger<ClusterUtil>
     {
         var client = GetClient(node);
         await client.ConfigFlushAsync(new Empty(), deadline: GrpcDeadLine);
+    }
+
+    private static IAsyncStreamReader<GetRunningJobsLogReply> CallGetRunningLogs(ClusterNode node, string instanceId)
+    {
+        var client = GetClient(node);
+        var request = new GetRunningJobRequest { InstanceId = instanceId };
+
+        var stream = client.GetRunningLog(request, deadline: GrpcDeadLine);
+        return stream.ResponseStream;
     }
 
     ////private static DateTime? ConvertTimeStamp(Timestamp stamp)

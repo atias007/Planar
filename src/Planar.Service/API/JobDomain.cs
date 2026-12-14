@@ -1,4 +1,5 @@
 ﻿using CloudNative.CloudEvents;
+using CommonJob;
 using FluentValidation;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -813,18 +814,28 @@ public partial class JobDomain(
 
     public async Task<RunningJobData> GetRunningData(string instanceId)
     {
-        // TODO: load data from db
-        var result = new RunningJobData();
-        if (result != null)
+        if (AppSettings.Cluster.Clustering)
         {
-            return result;
+            throw new RestConflictException("running job data is not available in cluster mode");
         }
 
-        if (result == null)
+        if (!LogQueueFactory.Instance.LogExists(instanceId))
         {
+            ////if (AppSettings.Cluster.Clustering)
+            ////{
+            ////    var reply = await ClusterUtil.GetRunningLog(instanceId);
+            ////    if (reply != null)
+            ////    {
+            ////        var cluster_result = new RunningJobData { Log = reply.Current.Log };
+            ////        return cluster_result;
+            ////    }
+            ////}
+
             throw new RestNotFoundException($"instanceId {instanceId} was not found");
         }
 
+        var logText = LogQueueFactory.Instance.GetLogText(instanceId);
+        var result = new RunningJobData { Log = logText };
         return result;
     }
 

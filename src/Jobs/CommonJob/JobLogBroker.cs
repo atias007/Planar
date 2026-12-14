@@ -27,6 +27,7 @@ public sealed class JobLogBroker : IDisposable
     private readonly IJobExecutionContext _context;
     private readonly IMonitorUtil _monitorUtil;
 
+    // For SSE http service
     public static event EventHandler<LogEntityEventArgs>? InterceptingLogMessage;
 
     public JobLogBroker(IJobExecutionContext context, IDictionary<string, string?> settings, IMonitorUtil monitorUtil)
@@ -54,19 +55,21 @@ public sealed class JobLogBroker : IDisposable
 
     private void OnInterceptingLogMessage(LogEntity log)
     {
-        LogQueueFactory.Instance.Enqueue(_context.FireInstanceId, log);
-
         if (InterceptingLogMessage == null) { return; }
+
+        //// *** For SSE http service ***
+        // SSE http service send message to all subscribers
         var e = new LogEntityEventArgs(log, _context.FireInstanceId);
         InterceptingLogMessage(null, e);
     }
 
     private void OnInterceptingLogMessage(string message)
     {
-        var log = new LogEntity(LogLevel.None, message);
-        LogQueueFactory.Instance.Enqueue(_context.FireInstanceId, log);
-
         if (InterceptingLogMessage == null) { return; }
+
+        //// *** For SSE http service ***
+        // SSE http service send message to all subscribers
+        var log = new LogEntity(LogLevel.None, message);
         var e = new LogEntityEventArgs(log, _context.FireInstanceId);
         InterceptingLogMessage(null, e);
     }
@@ -76,7 +79,12 @@ public sealed class JobLogBroker : IDisposable
         if (ex == null) { return; }
         lock (Locker)
         {
-            Metadata.AddException(ex);
+            if (!LogQueueFactory.Instance.EnqueueException(_context.FireInstanceId, ex) && !Metadata.HasWarnings)
+            {
+                Metadata.HasWarnings = true;
+                Metadata.IncrementExceptionCount();
+                _context.ReportProgress(Metadata.Progress.GetValueOrDefault(), Metadata.ProgressText);
+            }
         }
     }
 
@@ -103,7 +111,12 @@ public sealed class JobLogBroker : IDisposable
 
     private void InnerAppendLogRaw(string text)
     {
-        Metadata.AppendLog(text);
+        if (text == null) { return; }
+        if (!LogQueueFactory.Instance.EnqueueLog(_context.FireInstanceId, text) && !Metadata.HasWarnings)
+        {
+            Metadata.HasWarnings = true;
+            _context.ReportProgress(Metadata.Progress.GetValueOrDefault(), Metadata.ProgressText);
+        }
     }
 
     public void IncreaseEffectedRows(int delta = 1)
@@ -219,9 +232,9 @@ public sealed class JobLogBroker : IDisposable
     {
         lock (Locker)
         {
-            if (Metadata.Progress == value) { return; }
             if (value > 100) { value = 100; }
             if (value < 0) { value = 0; }
+            if (Metadata.Progress == value) { return; }
             Metadata.Progress = value;
             _context.ReportProgress(value, Metadata.ProgressText);
         }
@@ -253,7 +266,7 @@ public sealed class JobLogBroker : IDisposable
         }
 
         var dic = map
-            // .Where(k => Consts.IsDataKeyValid(k.Key)) // *** do the filter in job process (in BaseJob.FilterJobData)
+            // .Where(k => Constants.IsDataKeyValid(k.Key)) // *** do the filter in job process (in BaseJob.FilterJobData)
             .OrderBy(k => k.Key)
             .ToDictionary(k => k.Key, v => PlanarConvert.ToString(v.Value));
 
@@ -345,14 +358,14 @@ public sealed class JobLogBroker : IDisposable
     {
         lock (Locker)
         {
-            if ((int)logEntity.Level >= (int)LogLevel)
+            if ((int)logEntity.Level < (int)LogLevel) { return; }
+
+            InnerAppendLogRaw(logEntity.ToString());
+            OnInterceptingLogMessage(logEntity);
+            if (logEntity.Level == LogLevel.Warning && !Metadata.HasWarnings)
             {
-                InnerAppendLogRaw(logEntity.ToString());
-                OnInterceptingLogMessage(logEntity);
-                if (logEntity.Level == LogLevel.Warning)
-                {
-                    Metadata.HasWarnings = true;
-                }
+                Metadata.HasWarnings = true;
+                _context.ReportProgress(Metadata.Progress.GetValueOrDefault(), Metadata.ProgressText);
             }
         }
     }

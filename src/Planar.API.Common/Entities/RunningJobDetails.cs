@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
 using YamlDotNet.Serialization;
 
 namespace Planar.API.Common.Entities;
@@ -42,11 +41,14 @@ public class RunningJobDetails : JobBasicDetails
     ////[YamlMember(Order = 31)]
     ////public SortedDictionary<string, string?> DataMap { get; set; } = new SortedDictionary<string, string?>();
 
-    [YamlMember(Order = 998)]
+    [YamlMember(Order = 997)]
     public int? EffectedRows { get; set; }
 
-    [YamlMember(Order = 999)]
+    [YamlMember(Order = 998)]
     public int Progress { get; set; }
+
+    [YamlMember(Order = 999)]
+    public bool HasWarnings { get; set; }
 
     [YamlMember(Order = 1000)]
     public TimeSpan? EstimatedEndTime { get; set; }

@@ -1,4 +1,5 @@
 ﻿using CommonJob;
+using Microsoft.EntityFrameworkCore.Sqlite.Query.Internal;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -91,7 +92,7 @@ public class LogJobListener(IServiceScopeFactory serviceScopeFactory, ILogger<Lo
         {
             if (IsSystemJob(context.JobDetail)) { return; }
 
-            var unhandledException = JobExecutionMetadata.GetInstance(context)?.UnhandleException;
+            var unhandledException = JobExecutionMetadata.GetInstance(context)?.UnhandledException;
             executionException = unhandledException ?? jobException;
 
             var duration = context.JobRunTime.TotalMilliseconds;
@@ -109,7 +110,7 @@ public class LogJobListener(IServiceScopeFactory serviceScopeFactory, ILogger<Lo
                 Exception = GetExceptionText(executionException),
                 ExceptionCount = metadata?.ExceptionCount ?? 0,
                 EffectedRows = metadata?.EffectedRows,
-                Log = metadata?.GetLogText(),
+                Log = LogQueueFactory.Instance.GetLogText(context.FireInstanceId),
                 Status = (int)status,
                 StatusTitle = status.ToString(),
                 IsCanceled = context.CancellationToken.IsCancellationRequested,
@@ -149,7 +150,20 @@ public class LogJobListener(IServiceScopeFactory serviceScopeFactory, ILogger<Lo
         }
         finally
         {
+            SafeClearJobLog(context.FireInstanceId);
             SafeMonitorJobWasExecuted(context, executionException);
+        }
+    }
+
+    private void SafeClearJobLog(string fireInstanceId)
+    {
+        try
+        {
+            LogQueueFactory.Instance.Clear(fireInstanceId);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "fail to clear log queue for {FireInstanceId}", fireInstanceId);
         }
     }
 

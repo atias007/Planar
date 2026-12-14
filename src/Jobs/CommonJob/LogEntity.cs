@@ -23,8 +23,8 @@ namespace Planar
 
         public override string ToString()
         {
-            var formatedMessage = $"[{DateTime.Now:HH:mm:ss} {GetLogLevelDisplayTest(Level)}] {Message}";
-            return formatedMessage;
+            var formattedMessage = $"[{DateTime.Now:HH:mm:ss} {GetLogLevelDisplayTest(Level)}] {Message}";
+            return formattedMessage;
         }
 
         private static string GetLogLevelDisplayTest(LogLevel logLevel)

@@ -92,11 +92,11 @@ public abstract class BaseCommonJob(JobMonitorUtil jobMonitorUtil, ILogger logge
         var metadata = JobExecutionMetadata.GetInstance(context);
         if (ex is TargetInvocationException)
         {
-            metadata.UnhandleException = ex.InnerException;
+            metadata.UnhandledException = ex.InnerException;
         }
         else
         {
-            metadata.UnhandleException = ex;
+            metadata.UnhandledException = ex;
         }
     }
 
@@ -348,7 +348,7 @@ where TProperties : class, IJobProperties, new()
             var sequenceInstanceId = JobHelper.GetSequenceInstanceId(context.MergedJobDataMap);
             if (string.IsNullOrWhiteSpace(sequenceInstanceId)) { return; }
 
-            var exception = metadata.UnhandleException;
+            var exception = metadata.UnhandledException;
 
             if (exception == null)
             {

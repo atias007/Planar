@@ -33,8 +33,8 @@ internal class CircuitBreakerJobListener(IServiceScopeFactory serviceScopeFactor
             var cb = JobHelper.GetJobCircuitBreaker(context.JobDetail);
             if (cb == null) { return; }
 
-            var unhaddleException = JobExecutionMetadata.GetInstance(context)?.UnhandleException;
-            var executionException = unhaddleException ?? jobException;
+            var unheddledException = JobExecutionMetadata.GetInstance(context)?.UnhandledException;
+            var executionException = unheddledException ?? jobException;
             var status = executionException == null ? StatusMembers.Success : StatusMembers.Fail;
 
             if (status == StatusMembers.Success)
