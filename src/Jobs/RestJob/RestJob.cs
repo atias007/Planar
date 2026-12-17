@@ -14,9 +14,10 @@ namespace Planar;
 public partial class RestJob(
     ILogger logger,
     IJobPropertyDataLayer dataLayer,
+    IJobHistoryPersistenceDataLayer historyDal,
     Lazy<IJobResourceDataLayer> resourceDal,
     JobMonitorUtil jobMonitorUtil,
-    IClusterUtil clusterUtil) : BaseCommonJob<RestJobProperties>(logger, dataLayer, jobMonitorUtil, clusterUtil)
+    IClusterUtil clusterUtil) : BaseCommonJob<RestJobProperties>(logger, dataLayer, historyDal, jobMonitorUtil, clusterUtil)
 {
     public override async ValueTask Execute(Quartz.IJobExecutionContext context, CancellationToken cancellationToken = default)
     {

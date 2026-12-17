@@ -812,7 +812,7 @@ public partial class JobDomain(
         return result;
     }
 
-    public async Task<RunningJobData> GetRunningData(string instanceId)
+    public static IAsyncEnumerable<string> GetRunningLog(string instanceId, CancellationToken cancellationToken)
     {
         if (AppSettings.Cluster.Clustering)
         {
@@ -834,9 +834,32 @@ public partial class JobDomain(
             throw new RestNotFoundException($"instanceId {instanceId} was not found");
         }
 
-        var logText = LogQueueFactory.Instance.GetLogText(instanceId);
-        var result = new RunningJobData { Log = logText };
-        return result;
+        return LogQueueFactory.Instance.GetLogStream(instanceId, cancellationToken);
+    }
+
+    public static IAsyncEnumerable<string> GetRunningException(string instanceId, CancellationToken cancellationToken)
+    {
+        if (AppSettings.Cluster.Clustering)
+        {
+            throw new RestConflictException("running job data is not available in cluster mode");
+        }
+
+        if (!LogQueueFactory.Instance.ExceptionExists(instanceId))
+        {
+            ////if (AppSettings.Cluster.Clustering)
+            ////{
+            ////    var reply = await ClusterUtil.GetRunningLog(instanceId);
+            ////    if (reply != null)
+            ////    {
+            ////        var cluster_result = new RunningJobData { Log = reply.Current.Log };
+            ////        return cluster_result;
+            ////    }
+            ////}
+
+            throw new RestNotFoundException($"instanceId {instanceId} was not found");
+        }
+
+        return LogQueueFactory.Instance.GetExceptionStream(instanceId, cancellationToken);
     }
 
     public async Task<RunningJobDetails> GetRunningInstanceLongPolling(

@@ -11,10 +11,11 @@ namespace Planar;
 public abstract class SequenceJob(
     ILogger logger,
     IJobPropertyDataLayer dataLayer,
+    IJobHistoryPersistenceDataLayer historyDal,
     JobMonitorUtil jobMonitorUtil,
     IClusterUtil clusterUtil,
     IValidator<SequenceJobProperties> validator) :
-    BaseCommonJob<SequenceJobProperties>(logger, dataLayer, jobMonitorUtil, clusterUtil),
+    BaseCommonJob<SequenceJobProperties>(logger, dataLayer, historyDal, jobMonitorUtil, clusterUtil),
     ISequenceInstance
 {
     private ResetEventWrapper? _resetEvent;

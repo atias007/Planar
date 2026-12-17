@@ -17,10 +17,11 @@ internal record Attendee(string FirstName, string? LastName, string Email);
 public abstract class SqlTableReportJob(
     ILogger logger,
     IJobPropertyDataLayer dataLayer,
+    IJobHistoryPersistenceDataLayer historyDal,
     IGroupDataLayer groupData,
     Lazy<IJobResourceDataLayer> resourceDal,
     JobMonitorUtil jobMonitorUtil,
-    IClusterUtil clusterUtil) : BaseCommonJob<SqlTableReportJobProperties>(logger, dataLayer, jobMonitorUtil, clusterUtil)
+    IClusterUtil clusterUtil) : BaseCommonJob<SqlTableReportJobProperties>(logger, dataLayer, historyDal, jobMonitorUtil, clusterUtil)
 {
     private readonly IGroupDataLayer _groupData = groupData;
 

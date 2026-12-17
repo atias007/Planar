@@ -1,6 +1,7 @@
 ﻿using CloudNative.CloudEvents;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,7 +14,9 @@ using Planar.Validation.Attributes;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
+using System.IO;
 using System.Net;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -295,8 +298,8 @@ public class JobController(JobDomain bl) : BaseController<JobDomain>(bl)
     [HttpPost("queue-invoke")]
     [TesterAuthorize]
     [EndpointName("post_job_queue_invoke")]
-    [EndpointDescription("Queue invokation of job")]
-    [EndpointSummary("Queue Invokation Of Job")]
+    [EndpointDescription("Queue invocation of job")]
+    [EndpointSummary("Queue Invocation Of Job")]
     [JsonConsumes]
     [CreatedResponse(typeof(PlanarIdResponse))]
     [BadRequestResponse]
@@ -415,8 +418,8 @@ public class JobController(JobDomain bl) : BaseController<JobDomain>(bl)
     [HttpGet("running-instance/{instanceId}")]
     [ViewerAuthorize]
     [EndpointName("get_job_running_instanceid")]
-    [EndpointDescription("Get runnng job info")]
-    [EndpointSummary("Get Runnng Job Info")]
+    [EndpointDescription("Get running job info")]
+    [EndpointSummary("Get Running Job Info")]
     [OkJsonResponse(typeof(RunningJobDetails))]
     [NotFoundResponse]
     [BadRequestResponse]
@@ -430,8 +433,8 @@ public class JobController(JobDomain bl) : BaseController<JobDomain>(bl)
     [HttpGet("running-instance/{instanceId}/long-polling")]
     [ViewerAuthorize]
     [EndpointName("get_job_running_instanceid_long_polling")]
-    [EndpointDescription("Get runnng job info (Long polling)")]
-    [EndpointSummary("Get Runnng Job Info (Long Polling)")]
+    [EndpointDescription("Get running job info (Long polling)")]
+    [EndpointSummary("Get Running Job Info (Long Polling)")]
     [BadRequestResponse]
     [RequestTimeoutResponse]
     public async Task<ActionResult<RunningJobDetails>> GetRunningInstanceLongPollingV2(
@@ -446,18 +449,6 @@ public class JobController(JobDomain bl) : BaseController<JobDomain>(bl)
         return Ok(result);
     }
 
-    ////[ApiExplorerSettings(IgnoreApi = true)]
-    ////[HttpGet("running-instance/{instanceId}/long-polling")]
-    ////[ViewerAuthorize]
-    ////public async Task<ActionResult<RunningJobDetails>> GetRunningInstanceLongPollingV1(
-    ////    [FromRoute][Required] string instanceId,
-    ////    [FromQuery][Required] string hash,
-    ////    CancellationToken cancellationToken)
-    ////{
-    ////    var result = await BusinesLayer.GetRunningInstanceLongPolling(instanceId, hash, cancellationToken);
-    ////    return Ok(result);
-    ////}
-
     [HttpGet("running")]
     [ViewerAuthorize]
     [EndpointName("get_job_running")]
@@ -470,19 +461,52 @@ public class JobController(JobDomain bl) : BaseController<JobDomain>(bl)
         return Ok(result);
     }
 
-    [HttpGet("running-data/{instanceId}")]
+    [HttpGet("running-log/{instanceId}")]
     [ViewerAuthorize]
-    [EndpointName("get_job_running_data_instanceid")]
-    [EndpointDescription("Get running job log & exception")]
-    [EndpointSummary("Get Running Job Data")]
-    [OkJsonResponse(typeof(RunningJobData))]
+    [EndpointName("get_job_running_log_instanceid")]
+    [EndpointDescription("Get running job log")]
+    [EndpointSummary("Get Running Job Log")]
+    [OkJsonResponse]
     [BadRequestResponse]
     [NotFoundResponse]
-    public async Task<ActionResult<RunningJobData>> GetRunningData([FromRoute][Required] string instanceId)
+    public async Task GetRunningLog([FromRoute][Required] string instanceId, CancellationToken cancellationToken)
     {
+        Response.ContentType = "text/plain; charset=utf-8";
+        HttpContext.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
+        await using var writer = new StreamWriter(Response.Body, Encoding.UTF8, 16 * 1024);
+
         instanceId = WebUtility.UrlDecode(instanceId);
-        var result = await BusinesLayer.GetRunningData(instanceId);
-        return Ok(result);
+        var stream = JobDomain.GetRunningLog(instanceId, cancellationToken);
+        await foreach (var row in stream.WithCancellation(cancellationToken))
+        {
+            await writer.WriteLineAsync(row.AsMemory(), cancellationToken);
+        }
+
+        await writer.FlushAsync(cancellationToken);
+    }
+
+    [HttpGet("running-exception/{instanceId}")]
+    [ViewerAuthorize]
+    [EndpointName("get_job_running_exception_instanceid")]
+    [EndpointDescription("Get running job exception")]
+    [EndpointSummary("Get Running Job Exception")]
+    [OkJsonResponse]
+    [BadRequestResponse]
+    [NotFoundResponse]
+    public async Task GetRunningException([FromRoute][Required] string instanceId, CancellationToken cancellationToken)
+    {
+        Response.ContentType = "text/plain; charset=utf-8";
+        HttpContext.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
+        await using var writer = new StreamWriter(Response.Body, Encoding.UTF8, 16 * 1024);
+
+        instanceId = WebUtility.UrlDecode(instanceId);
+        var stream = JobDomain.GetRunningException(instanceId, cancellationToken);
+        await foreach (var row in stream.WithCancellation(cancellationToken))
+        {
+            await writer.WriteLineAsync(row.AsMemory(), cancellationToken);
+        }
+
+        await writer.FlushAsync(cancellationToken);
     }
 
     [ApiExplorerSettings(IgnoreApi = true)]
@@ -493,7 +517,7 @@ public class JobController(JobDomain bl) : BaseController<JobDomain>(bl)
     [EndpointSummary("Get running job log")]
     [BadRequestResponse]
     [NotFoundResponse]
-    public async Task GetRunningLog([FromRoute][Required] string instanceId, CancellationToken cancellationToken)
+    public async Task GetRunningLogSse([FromRoute][Required] string instanceId, CancellationToken cancellationToken)
     {
         instanceId = WebUtility.UrlDecode(instanceId);
         var serviceProvider = HttpContext.RequestServices;

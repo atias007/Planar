@@ -11,8 +11,9 @@ namespace Planar;
 public class SqlJobNoConcurrent(
     ILogger<SqlJobNoConcurrent> logger,
     IJobPropertyDataLayer dataLayer,
+    IJobHistoryPersistenceDataLayer historyDal,
     Lazy<IJobResourceDataLayer> resourceDal,
     JobMonitorUtil jobMonitorUtil,
-    IClusterUtil clusterUtil) : SqlJob(logger, dataLayer, resourceDal, jobMonitorUtil, clusterUtil)
+    IClusterUtil clusterUtil) : SqlJob(logger, dataLayer, historyDal, resourceDal, jobMonitorUtil, clusterUtil)
 {
 }

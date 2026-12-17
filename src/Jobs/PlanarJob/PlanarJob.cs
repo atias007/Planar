@@ -31,9 +31,10 @@ namespace Planar;
 public abstract class PlanarJob(
     ILogger logger,
     IJobPropertyDataLayer dataLayer,
+    IJobHistoryPersistenceDataLayer historyDal,
     JobMonitorUtil jobMonitorUtil,
     IClusterUtil clusterUtil,
-    IServiceProvider serviceProvider) : BaseProcessJob<PlanarJobProperties>(logger, dataLayer, jobMonitorUtil, clusterUtil)
+    IServiceProvider serviceProvider) : BaseProcessJob<PlanarJobProperties>(logger, dataLayer, historyDal, jobMonitorUtil, clusterUtil)
 {
     private const int HealthCheckTimeoutSeconds = 30;
     private readonly Lock ConsoleLocker = new();

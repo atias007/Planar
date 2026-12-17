@@ -16,9 +16,10 @@ namespace Planar;
 public abstract class SqlJob(
     ILogger logger,
     IJobPropertyDataLayer dataLayer,
+    IJobHistoryPersistenceDataLayer historyDal,
     Lazy<IJobResourceDataLayer> resourceDal,
     JobMonitorUtil jobMonitorUtil,
-    IClusterUtil clusterUtil) : BaseCommonJob<SqlJobProperties>(logger, dataLayer, jobMonitorUtil, clusterUtil)
+    IClusterUtil clusterUtil) : BaseCommonJob<SqlJobProperties>(logger, dataLayer, historyDal, jobMonitorUtil, clusterUtil)
 {
     private readonly List<SqlJobException> _exceptions = [];
 

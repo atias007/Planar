@@ -29,8 +29,9 @@ public abstract class BaseProcessJob<TProperties> : BaseCommonJob<TProperties>
     protected BaseProcessJob(
         ILogger logger,
         IJobPropertyDataLayer dataLayer,
+        IJobHistoryPersistenceDataLayer historyDal,
         JobMonitorUtil jobMonitorUtil,
-        IClusterUtil clusterUtil) : base(logger, dataLayer, jobMonitorUtil, clusterUtil)
+        IClusterUtil clusterUtil) : base(logger, dataLayer, historyDal, jobMonitorUtil, clusterUtil)
     {
         if (Properties is not IFileJobProperties)
         {

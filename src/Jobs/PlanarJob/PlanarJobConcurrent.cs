@@ -9,8 +9,9 @@ namespace Planar;
 public class PlanarJobConcurrent(
     ILogger<PlanarJobConcurrent> logger,
     IJobPropertyDataLayer dataLayer,
+    IJobHistoryPersistenceDataLayer historyDal,
     JobMonitorUtil jobMonitorUtil,
     IClusterUtil clusterUtil,
-    IServiceProvider serviceProvider) : PlanarJob(logger, dataLayer, jobMonitorUtil, clusterUtil, serviceProvider)
+    IServiceProvider serviceProvider) : PlanarJob(logger, dataLayer, historyDal, jobMonitorUtil, clusterUtil, serviceProvider)
 {
 }

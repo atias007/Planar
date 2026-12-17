@@ -14,8 +14,9 @@ namespace Planar;
 public abstract class ProcessJob(
     ILogger logger,
     IJobPropertyDataLayer dataLayer,
+    IJobHistoryPersistenceDataLayer historyDal,
     JobMonitorUtil jobMonitorUtil,
-    IClusterUtil clusterUtil) : BaseProcessJob<ProcessJobProperties>(logger, dataLayer, jobMonitorUtil, clusterUtil)
+    IClusterUtil clusterUtil) : BaseProcessJob<ProcessJobProperties>(logger, dataLayer, historyDal, jobMonitorUtil, clusterUtil)
 {
     public override async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {

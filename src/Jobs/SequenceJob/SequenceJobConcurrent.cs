@@ -10,8 +10,9 @@ namespace Planar;
 public class SequenceJobConcurrent(
     ILogger<SequenceJobConcurrent> logger,
     IJobPropertyDataLayer dataLayer,
+    IJobHistoryPersistenceDataLayer historyDal,
     JobMonitorUtil jobMonitorUtil,
     IClusterUtil clusterUtil,
-    IValidator<SequenceJobProperties> validator) : SequenceJob(logger, dataLayer, jobMonitorUtil, clusterUtil, validator)
+    IValidator<SequenceJobProperties> validator) : SequenceJob(logger, dataLayer, historyDal, jobMonitorUtil, clusterUtil, validator)
 {
 }

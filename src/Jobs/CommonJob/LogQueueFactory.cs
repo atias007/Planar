@@ -3,6 +3,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -76,6 +77,11 @@ public class LogQueueFactory
         return LogQueues.ContainsKey(fireInstanceId);
     }
 
+    public bool ExceptionExists(string fireInstanceId)
+    {
+        return ExceptionQueues.ContainsKey(fireInstanceId);
+    }
+
     public string GetLogText(string fireInstanceId)
     {
         var queue = GetLogQueue(fireInstanceId);
@@ -86,6 +92,26 @@ public class LogQueueFactory
         }
 
         return sb.ToString();
+    }
+
+    public async IAsyncEnumerable<string> GetLogStream(string fireInstanceId, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var queue = GetLogQueue(fireInstanceId);
+        foreach (var text in queue)
+        {
+            if (cancellationToken.IsCancellationRequested) { yield break; }
+            yield return text;
+        }
+    }
+
+    public async IAsyncEnumerable<string> GetExceptionStream(string fireInstanceId, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var queue = GetExceptionQueue(fireInstanceId);
+        foreach (var text in queue)
+        {
+            if (cancellationToken.IsCancellationRequested) { yield break; }
+            yield return text;
+        }
     }
 
     public string GetExceptionText(string fireInstanceId)

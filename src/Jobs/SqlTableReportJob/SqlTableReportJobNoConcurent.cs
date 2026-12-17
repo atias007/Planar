@@ -11,9 +11,10 @@ namespace Planar;
 public class SqlTableReportJobNoConcurrent(
     ILogger<SqlTableReportJobNoConcurrent> logger,
     IJobPropertyDataLayer dataLayer,
+    IJobHistoryPersistenceDataLayer historyDal,
     IGroupDataLayer groupData,
     Lazy<IJobResourceDataLayer> resourceDal,
     JobMonitorUtil jobMonitorUtil,
-    IClusterUtil clusterUtil) : SqlTableReportJob(logger, dataLayer, groupData, resourceDal, jobMonitorUtil, clusterUtil)
+    IClusterUtil clusterUtil) : SqlTableReportJob(logger, dataLayer, historyDal, groupData, resourceDal, jobMonitorUtil, clusterUtil)
 {
 }

@@ -18,12 +18,14 @@ namespace CommonJob;
 
 public abstract class BaseCommonJob(JobMonitorUtil jobMonitorUtil, IJobHistoryPersistenceDataLayer historyDal, ILogger logger) : IDisposable
 {
+    protected const string errorMessage = "fail at {Source} with job {Group}.{Name}";
+
     protected readonly string Separator = string.Empty.PadLeft(40, '-');
     protected CancellationTokenSource? _executionTokenSource;
     private bool _disposed;
     private CancellationTokenSource? _durationTokenSource;
     private JobLogBroker _messageBroker = null!;
-    protected PeriodicTimer _persistTimer;
+    protected PeriodicTimer? _persistTimer;
     protected JobFinishStatus FinishStatus { get; set; } = JobFinishStatus.Unknown;
     protected JobLogBroker MessageBroker => _messageBroker;
     protected IMonitorUtil MonitorUtil => jobMonitorUtil.MonitorUtil;
@@ -196,6 +198,39 @@ public abstract class BaseCommonJob(JobMonitorUtil jobMonitorUtil, IJobHistoryPe
         }
     }
 
+    protected async Task InitializePersistTimer(IJobExecutionContext context, CancellationToken cancellationToken)
+    {
+        if (AppSettings.General.PersistRunningJobsSpan == null) { AppSettings.General.PersistRunningJobsSpan = Consts.PersistRunningJobsSpanDefaultValue; }
+        if (AppSettings.General.PersistRunningJobsSpan.Value.TotalMinutes < 1) { return; }
+
+        var fid = context.FireInstanceId ?? Consts.Undefined;
+        _persistTimer = new PeriodicTimer(AppSettings.General.PersistRunningJobsSpan.Value);
+
+        try
+        {
+            while (await _persistTimer.WaitForNextTickAsync(cancellationToken))
+            {
+                try
+                {
+                    var log = LogQueueFactory.Instance.GetLogText(fid);
+                    var exText = LogQueueFactory.Instance.GetExceptionText(fid);
+                    var duration = (int)context.JobRunTime.TotalMilliseconds;
+                    await historyDal.PersistJobInstanceData(fid, log, exText, duration, cancellationToken);
+                }
+                catch (Exception ex) when (ex is not TaskCanceledException)
+                {
+                    var source = nameof(InitializePersistTimer);
+                    logger.LogError(ex, errorMessage, source, context.JobDetail.Key.Group, context.JobDetail.Key.Name);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is not TaskCanceledException)
+        {
+            var source = nameof(InitializePersistTimer);
+            logger.LogError(ex, errorMessage, source, context.JobDetail.Key.Group, context.JobDetail.Key.Name);
+        }
+    }
+
     private static void DoNothingMethod()
     {
         //// *** Do Nothing Method *** ////
@@ -212,13 +247,11 @@ public abstract class BaseCommonJob(JobMonitorUtil jobMonitorUtil, IJobHistoryPe
 public abstract class BaseCommonJob<TProperties>(
     ILogger logger,
     IJobPropertyDataLayer dataLayer,
-    IJobHistoryPersistenceDataLayer historyDal
+    IJobHistoryPersistenceDataLayer historyDal,
     JobMonitorUtil jobMonitorUtil,
     IClusterUtil clusterUtil) : BaseCommonJob(jobMonitorUtil, historyDal, logger), IJob
 where TProperties : class, IJobProperties, new()
 {
-    private const string errorMessage = "fail at {Source} with job {Group}.{Name}";
-
     protected readonly ILogger _logger = logger;
     public string FireInstanceId { get; private set; } = string.Empty;
     public TProperties Properties { get; private set; } = new();
@@ -276,6 +309,16 @@ where TProperties : class, IJobProperties, new()
         {
             metadata = JobExecutionMetadata.GetInstance(context);
             MessageBroker.Context.ReportProgress(100);
+        }
+        catch (Exception ex)
+        {
+            var source = nameof(FinalizeJob);
+            _logger.LogError(ex, errorMessage, source, context.JobDetail.Key.Group, context.JobDetail.Key.Name);
+        }
+
+        try
+        {
+            _persistTimer?.Dispose();
         }
         catch (Exception ex)
         {
@@ -366,33 +409,6 @@ where TProperties : class, IJobProperties, new()
         {
             var source = nameof(SafeHandleSequence);
             _logger.LogError(ex, errorMessage, source, context.JobDetail.Key.Group, context.JobDetail.Key.Name);
-        }
-    }
-
-    private async Task InitializePersistTimer(IJobExecutionContext context, CancellationToken cancellationToken)
-    {
-        if (AppSettings.General.PersistRunningJobsSpan == null) { AppSettings.General.PersistRunningJobsSpan = Consts.PersistRunningJobsSpanDefaultValue; }
-        if (AppSettings.General.PersistRunningJobsSpan.Value.TotalMinutes < 1) { return; }
-
-        _persistTimer = new PeriodicTimer(AppSettings.General.PersistRunningJobsSpan.Value);
-        while (await _persistTimer.WaitForNextTickAsync(cancellationToken))
-        {
-            try
-            {
-                if (string.IsNullOrWhiteSpace(context.FireInstanceId)) { continue; }
-
-                var log = LogQueueFactory.Instance.GetLogText(context.FireInstanceId);
-                var exText = LogQueueFactory.Instance.GetExceptionText(context.FireInstanceId);
-                var instanceId = context.FireInstanceId ?? Consts.Undefined;
-                var duration = (int)context.JobRunTime.TotalMilliseconds;
-
-                await historyDal.PersistJobInstanceData(instanceId, log, exText, duration, cancellationToken);
-            }
-            catch (Exception ex) when (ex is not TaskCanceledException)
-            {
-                var source = nameof(Initialize);
-                _logger.LogError(ex, errorMessage, source, context.JobDetail.Key.Group, context.JobDetail.Key.Name);
-            }
         }
     }
 
