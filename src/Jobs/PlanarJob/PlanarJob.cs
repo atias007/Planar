@@ -50,7 +50,7 @@ public abstract class PlanarJob(
         try
         {
             MqttBrokerService.RegisterInterceptingPublish(InterceptingPublishAsync, context.FireInstanceId);
-            await Initialize(context);
+            await Initialize(context, cancellationToken);
         }
         catch (Exception ex)
         {

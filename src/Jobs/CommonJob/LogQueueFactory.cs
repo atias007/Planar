@@ -88,6 +88,18 @@ public class LogQueueFactory
         return sb.ToString();
     }
 
+    public string GetExceptionText(string fireInstanceId)
+    {
+        var queue = GetExceptionQueue(fireInstanceId);
+        var sb = new StringBuilder(queue.Count);
+        foreach (var text in queue)
+        {
+            sb.AppendLine(text);
+        }
+
+        return sb.ToString();
+    }
+
     ////public string GetExceptionsText(string fireInstanceId)
     ////{
     ////    var queue = GetExceptionQueue(fireInstanceId);

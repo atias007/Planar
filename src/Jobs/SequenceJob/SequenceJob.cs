@@ -24,7 +24,7 @@ public abstract class SequenceJob(
     {
         try
         {
-            await Initialize(context);
+            await Initialize(context, cancellationToken);
             await ValidateSequenceJob(ExecutionCancellationToken);
             _ = SafeStartMonitorDuration(context);
             SequenceManager.RegisterSequence(context.FireInstanceId, this);

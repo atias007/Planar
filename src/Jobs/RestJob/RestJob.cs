@@ -22,7 +22,7 @@ public partial class RestJob(
     {
         try
         {
-            await Initialize(context);
+            await Initialize(context, cancellationToken);
             ValidateRestJob();
             var resources = await ValidateResources(Properties, resourceDal);
             _ = SafeStartMonitorDuration(context);

@@ -1,29 +1,29 @@
 ﻿using Microsoft.Extensions.Logging;
+using Planar;
 using Planar.Common;
 using Planar.Common.Exceptions;
 using Planar.Common.Helpers;
 using Planar.Service.API.Helpers;
 using Planar.Service.General;
 using Quartz;
-using SQLitePCL;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using IJobExecutionContext = Quartz.IJobExecutionContext;
 
 namespace CommonJob;
 
-public abstract class BaseCommonJob(JobMonitorUtil jobMonitorUtil, ILogger logger) : IDisposable
+public abstract class BaseCommonJob(JobMonitorUtil jobMonitorUtil, IJobHistoryPersistenceDataLayer historyDal, ILogger logger) : IDisposable
 {
     protected readonly string Separator = string.Empty.PadLeft(40, '-');
     protected CancellationTokenSource? _executionTokenSource;
     private bool _disposed;
     private CancellationTokenSource? _durationTokenSource;
     private JobLogBroker _messageBroker = null!;
+    protected PeriodicTimer _persistTimer;
     protected JobFinishStatus FinishStatus { get; set; } = JobFinishStatus.Unknown;
     protected JobLogBroker MessageBroker => _messageBroker;
     protected IMonitorUtil MonitorUtil => jobMonitorUtil.MonitorUtil;
@@ -212,8 +212,9 @@ public abstract class BaseCommonJob(JobMonitorUtil jobMonitorUtil, ILogger logge
 public abstract class BaseCommonJob<TProperties>(
     ILogger logger,
     IJobPropertyDataLayer dataLayer,
+    IJobHistoryPersistenceDataLayer historyDal
     JobMonitorUtil jobMonitorUtil,
-    IClusterUtil clusterUtil) : BaseCommonJob(jobMonitorUtil, logger), IJob
+    IClusterUtil clusterUtil) : BaseCommonJob(jobMonitorUtil, historyDal, logger), IJob
 where TProperties : class, IJobProperties, new()
 {
     private const string errorMessage = "fail at {Source} with job {Group}.{Name}";
@@ -285,7 +286,7 @@ where TProperties : class, IJobProperties, new()
         await SafeHandleSequence(context, metadata);
     }
 
-    protected async Task Initialize(IJobExecutionContext context)
+    protected async Task Initialize(IJobExecutionContext context, CancellationToken cancellationToken)
     {
         await SetPropertiesAndGlobalConfig(context);
 
@@ -308,9 +309,11 @@ where TProperties : class, IJobProperties, new()
             MessageBroker.AppendLog(LogLevel.Error, "job get a request for cancel running");
         });
 
-        _executionTokenSource = CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken);
+        _executionTokenSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var timeout = TriggerHelper.GetTimeoutWithDefault(context.Trigger);
         _executionTokenSource.CancelAfter(timeout);
+
+        _ = InitializePersistTimer(context, _executionTokenSource.Token);
 
         SafeLogSequence(context);
     }
@@ -363,6 +366,33 @@ where TProperties : class, IJobProperties, new()
         {
             var source = nameof(SafeHandleSequence);
             _logger.LogError(ex, errorMessage, source, context.JobDetail.Key.Group, context.JobDetail.Key.Name);
+        }
+    }
+
+    private async Task InitializePersistTimer(IJobExecutionContext context, CancellationToken cancellationToken)
+    {
+        if (AppSettings.General.PersistRunningJobsSpan == null) { AppSettings.General.PersistRunningJobsSpan = Consts.PersistRunningJobsSpanDefaultValue; }
+        if (AppSettings.General.PersistRunningJobsSpan.Value.TotalMinutes < 1) { return; }
+
+        _persistTimer = new PeriodicTimer(AppSettings.General.PersistRunningJobsSpan.Value);
+        while (await _persistTimer.WaitForNextTickAsync(cancellationToken))
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(context.FireInstanceId)) { continue; }
+
+                var log = LogQueueFactory.Instance.GetLogText(context.FireInstanceId);
+                var exText = LogQueueFactory.Instance.GetExceptionText(context.FireInstanceId);
+                var instanceId = context.FireInstanceId ?? Consts.Undefined;
+                var duration = (int)context.JobRunTime.TotalMilliseconds;
+
+                await historyDal.PersistJobInstanceData(instanceId, log, exText, duration, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not TaskCanceledException)
+            {
+                var source = nameof(Initialize);
+                _logger.LogError(ex, errorMessage, source, context.JobDetail.Key.Group, context.JobDetail.Key.Name);
+            }
         }
     }
 

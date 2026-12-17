@@ -21,7 +21,7 @@ public abstract class ProcessJob(
     {
         try
         {
-            await Initialize(context);
+            await Initialize(context, cancellationToken);
 
             ValidateProcessJob();
             context.CancellationToken.Register(OnProcessCancel);

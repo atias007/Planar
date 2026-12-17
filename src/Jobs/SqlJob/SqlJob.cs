@@ -26,7 +26,7 @@ public abstract class SqlJob(
     {
         try
         {
-            await Initialize(context);
+            await Initialize(context, cancellationToken);
             var resources = await ValidateResources(Properties, resourceDal);
             ValidateSqlJob(resources);
             _ = SafeStartMonitorDuration(context);

@@ -353,14 +353,15 @@ public static class AppSettings
 
     private static void InitializePersistenceSpan(IConfiguration configuration)
     {
-        General.PersistRunningJobsSpan = GetSettings<TimeSpan>(configuration, EC.PersistRunningJobsSpanVariableKey, general, "persist running jobs span");
+        General.PersistRunningJobsSpan = GetSettings(configuration, EC.PersistRunningJobsSpanVariableKey, general, "persist running jobs span", Consts.PersistRunningJobsSpanDefaultValue);
 
         if (General.PersistRunningJobsSpan == TimeSpan.Zero)
         {
-            Console.ForegroundColor = ConsoleColor.DarkYellow;
-            Console.WriteLine($"WARNING: 'persist running jobs span' settings is Zero (00:00:00). Set to default value {Consts.PersistRunningJobsSpanDefaultValue}");
-            Console.ResetColor();
-            General.PersistRunningJobsSpan = Consts.PersistRunningJobsSpanDefaultValue;
+            General.PersistRunningJobsSpan = null;
+        }
+        else if (General.PersistRunningJobsSpan.GetValueOrDefault().TotalMinutes < 1)
+        {
+            throw new AppSettingsException($"'persist running jobs span' settings is less then 1 minute. value is {General.PersistRunningJobsSpan.GetValueOrDefault():hh\\:mm\\:ss}");
         }
     }
 

@@ -28,7 +28,7 @@ public abstract class SqlTableReportJob(
     {
         try
         {
-            await Initialize(context);
+            await Initialize(context, cancellationToken);
             var resources = await ValidateResources(Properties, resourceDal);
             ValidateSqlTableReportJob(resources);
             _ = SafeStartMonitorDuration(context);

@@ -15,7 +15,7 @@ using System.Threading.Tasks;
 
 namespace Planar.Service.Data;
 
-public interface IHistoryData : IBaseDataLayer
+public interface IHistoryData : IBaseDataLayer, IJobHistoryPersistenceDataLayer
 {
     Task ClearHistoryLastLogs(IEnumerable<string> jobIds, CancellationToken cancellationToken);
 
@@ -70,8 +70,6 @@ public interface IHistoryData : IBaseDataLayer
     Task<bool> IsHistoryExists(long id);
 
     Task MergeHistoryLastLog(HistoryLastLog log);
-
-    Task PersistJobInstanceData(JobInstanceLog log, CancellationToken cancellationToken);
 
     Task SetAnomaly(JobInstanceLog jobInstance);
 
@@ -547,14 +545,14 @@ public class HistoryData(PlanarContext context) : BaseDataLayer(context)
         await _context.SaveChangesAsync();
     }
 
-    public async Task PersistJobInstanceData(JobInstanceLog log, CancellationToken cancellationToken)
+    public async Task PersistJobInstanceData(string instanceId, string log, string? exception, int duration, CancellationToken cancellationToken)
     {
         await _context.JobInstanceLogs
-            .Where(l => l.InstanceId == log.InstanceId && l.Status == -1)
+            .Where(l => l.InstanceId == instanceId && l.Status == -1)
             .ExecuteUpdateAsync(u => u
-                .SetProperty(l => l.Log, log.Log)
-                .SetProperty(l => l.Exception, log.Exception)
-                .SetProperty(l => l.Duration, log.Duration)
+                .SetProperty(l => l.Log, log)
+                .SetProperty(l => l.Exception, exception)
+                .SetProperty(l => l.Duration, duration)
                 , cancellationToken);
     }
 

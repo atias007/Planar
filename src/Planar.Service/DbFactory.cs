@@ -113,6 +113,7 @@ internal static class DbFactory
 
                 services.AddScopedWithLazy<IJobResourceDataLayer, ResourceDataSqlServer>();
                 services.AddScoped<IJobPropertyDataLayer, JobDataSqlServer>();
+                services.AddScoped<IJobHistoryPersistenceDataLayer, HistoryDataSqlServer>();
                 services.AddScoped<IGroupDataLayer, GroupDataSqlServer>();
                 services.AddScoped<IMonitorDurationDataLayer, MonitorDataSqlServer>();
                 break;
@@ -131,6 +132,7 @@ internal static class DbFactory
 
                 services.AddScopedWithLazy<IJobResourceDataLayer, ResourceDataSqlite>();
                 services.AddScoped<IJobPropertyDataLayer, JobDataSqlite>();
+                services.AddScoped<IJobHistoryPersistenceDataLayer, HistoryDataSqlite>();
                 services.AddScoped<IGroupDataLayer, GroupDataSqlite>();
                 services.AddScoped<IMonitorDurationDataLayer, MonitorDataSqlite>();
                 break;

@@ -131,12 +131,14 @@ public class SchedulerUtil(ISchedulerFactory schedulerFactory, SchedulerHealthCh
         var scheduler = await schedulerFactory.GetScheduler(cancellationToken);
         var filter = new FireInstanceQuery
         {
-            IncludeTotalCount = true,
-            Take = 0
+            Take = PagedQuery.All
         };
 
         var jobs = await scheduler.QueryFireInstances(filter, cancellationToken);
-        return jobs.TotalCount ?? 0;
+        var total = jobs.Items
+            .Count(j => j.JobKey != null && !JobKeyHelper.IsSystemJobKey(j.JobKey));
+
+        return total;
     }
 
     public async Task<RunningJobDetails?> GetRunningJob(string instanceId, CancellationToken cancellationToken = default)
