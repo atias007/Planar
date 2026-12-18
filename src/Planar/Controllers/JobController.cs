@@ -471,12 +471,12 @@ public class JobController(JobDomain bl) : BaseController<JobDomain>(bl)
     [NotFoundResponse]
     public async Task GetRunningLog([FromRoute][Required] string instanceId, CancellationToken cancellationToken)
     {
+        var stream = JobDomain.GetRunningLog(instanceId, cancellationToken);
+
         Response.ContentType = "text/plain; charset=utf-8";
         HttpContext.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
         await using var writer = new StreamWriter(Response.Body, Encoding.UTF8, 16 * 1024);
 
-        instanceId = WebUtility.UrlDecode(instanceId);
-        var stream = JobDomain.GetRunningLog(instanceId, cancellationToken);
         await foreach (var row in stream.WithCancellation(cancellationToken))
         {
             await writer.WriteLineAsync(row.AsMemory(), cancellationToken);
@@ -495,12 +495,12 @@ public class JobController(JobDomain bl) : BaseController<JobDomain>(bl)
     [NotFoundResponse]
     public async Task GetRunningException([FromRoute][Required] string instanceId, CancellationToken cancellationToken)
     {
+        var stream = JobDomain.GetRunningException(instanceId, cancellationToken);
+
         Response.ContentType = "text/plain; charset=utf-8";
         HttpContext.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
         await using var writer = new StreamWriter(Response.Body, Encoding.UTF8, 16 * 1024);
 
-        instanceId = WebUtility.UrlDecode(instanceId);
-        var stream = JobDomain.GetRunningException(instanceId, cancellationToken);
         await foreach (var row in stream.WithCancellation(cancellationToken))
         {
             await writer.WriteLineAsync(row.AsMemory(), cancellationToken);

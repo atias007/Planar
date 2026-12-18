@@ -30,7 +30,7 @@ public class CommonSseContext
 
     public async Task WriteResponse(GetRunningJobsLogReply reply, CancellationToken cancellationToken)
     {
-        var log = new LogEntity { Message = reply.Log };
+        var log = new LogEntity { Message = reply.Text };
         await WriteResponse(log.ToString(), cancellationToken);
     }
 
@@ -46,7 +46,7 @@ public class CommonSseContext
 
         if (_streamWriter != null)
         {
-            var reply = new GetRunningJobsLogReply { Log = logText };
+            var reply = new GetRunningJobsLogReply { Text = logText };
             await _streamWriter.WriteAsync(reply, cancellationToken);
         }
     }

@@ -77,11 +77,6 @@ public class LogQueueFactory
         return LogQueues.ContainsKey(fireInstanceId);
     }
 
-    public bool ExceptionExists(string fireInstanceId)
-    {
-        return ExceptionQueues.ContainsKey(fireInstanceId);
-    }
-
     public string GetLogText(string fireInstanceId)
     {
         var queue = GetLogQueue(fireInstanceId);

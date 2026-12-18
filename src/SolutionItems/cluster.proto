@@ -20,7 +20,9 @@ service PlanarCluster {
   rpc ReloadMonitor(google.protobuf.Empty) returns (google.protobuf.Empty);
   rpc ReloadMonitorActions(google.protobuf.Empty) returns (google.protobuf.Empty);
   rpc SequenceSignalEvent(SequenceSignalEventRequest) returns (SequenceSignalEventResponse);
+  rpc GetRunningLogSse (GetRunningJobRequest) returns (stream GetRunningJobsLogReply);
   rpc GetRunningLog (GetRunningJobRequest) returns (stream GetRunningJobsLogReply);
+  rpc GetRunningException (GetRunningJobRequest) returns (stream GetRunningJobsLogReply);
 }
 
 message SequenceSignalEventRequest {
@@ -40,7 +42,7 @@ message SequenceSignalEventResponse {
 }
 
 message GetRunningJobsLogReply {
-  string log = 1;
+  string text = 1;
 }
 
 message IsJobAssestsExistReply

@@ -74,7 +74,7 @@ internal partial class ClusterService(IServiceScopeFactory serviceScopeFactory) 
     }
 
     // OK
-    public async override Task GetRunningLog(GetRunningJobRequest request, IServerStreamWriter<GetRunningJobsLogReply> responseStream, ServerCallContext context)
+    public async override Task GetRunningLogSse(GetRunningJobRequest request, IServerStreamWriter<GetRunningJobsLogReply> responseStream, ServerCallContext context)
     {
         try
         {

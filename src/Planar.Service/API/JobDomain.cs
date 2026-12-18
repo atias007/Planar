@@ -1,6 +1,7 @@
 ﻿using CloudNative.CloudEvents;
 using CommonJob;
 using FluentValidation;
+using Grpc.Core;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +21,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using YamlDotNet.Serialization;
@@ -800,66 +802,54 @@ public partial class JobDomain(
 
     public async Task<RunningJobDetails> GetRunning(string instanceId)
     {
-        var result = await SchedulerUtil.GetRunningJob(instanceId);
-
-        if (result == null)
-        {
-            throw new RestNotFoundException();
-        }
-
+        var result = await SchedulerUtil.GetRunningJob(instanceId) ?? throw new RestNotFoundException();
         FillEstimatedEndTime(result);
 
         return result;
     }
 
-    public static IAsyncEnumerable<string> GetRunningLog(string instanceId, CancellationToken cancellationToken)
+    public async IAsyncEnumerable<string> GetRunningLog(string instanceId, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        if (AppSettings.Cluster.Clustering)
-        {
-            throw new RestConflictException("running job data is not available in cluster mode");
-        }
-
         if (!LogQueueFactory.Instance.LogExists(instanceId))
         {
-            ////if (AppSettings.Cluster.Clustering)
-            ////{
-            ////    var reply = await ClusterUtil.GetRunningLog(instanceId);
-            ////    if (reply != null)
-            ////    {
-            ////        var cluster_result = new RunningJobData { Log = reply.Current.Log };
-            ////        return cluster_result;
-            ////    }
-            ////}
-
-            throw new RestNotFoundException($"instanceId {instanceId} was not found");
+            if (AppSettings.Cluster.Clustering)
+            {
+                var reply = await ClusterUtil.GetRunningLog(instanceId) ?? throw new RestNotFoundException($"instanceId {instanceId} was not found");
+                await foreach (var response in reply.ReadAllAsync(cancellationToken))
+                {
+                    yield return response.Text;
+                }
+            }
         }
-
-        return LogQueueFactory.Instance.GetLogStream(instanceId, cancellationToken);
+        else
+        {
+            await foreach (var log in LogQueueFactory.Instance.GetLogStream(instanceId, cancellationToken))
+            {
+                yield return log;
+            }
+        }
     }
 
-    public static IAsyncEnumerable<string> GetRunningException(string instanceId, CancellationToken cancellationToken)
+    public async IAsyncEnumerable<string> GetRunningException(string instanceId, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        if (AppSettings.Cluster.Clustering)
+        if (!LogQueueFactory.Instance.LogExists(instanceId))
         {
-            throw new RestConflictException("running job data is not available in cluster mode");
+            if (AppSettings.Cluster.Clustering)
+            {
+                var reply = await ClusterUtil.GetRunningLog(instanceId) ?? throw new RestNotFoundException($"instanceId {instanceId} was not found");
+                await foreach (var response in reply.ReadAllAsync(cancellationToken))
+                {
+                    yield return response.Text;
+                }
+            }
         }
-
-        if (!LogQueueFactory.Instance.ExceptionExists(instanceId))
+        else
         {
-            ////if (AppSettings.Cluster.Clustering)
-            ////{
-            ////    var reply = await ClusterUtil.GetRunningLog(instanceId);
-            ////    if (reply != null)
-            ////    {
-            ////        var cluster_result = new RunningJobData { Log = reply.Current.Log };
-            ////        return cluster_result;
-            ////    }
-            ////}
-
-            throw new RestNotFoundException($"instanceId {instanceId} was not found");
+            await foreach (var log in LogQueueFactory.Instance.GetLogStream(instanceId, cancellationToken))
+            {
+                yield return log;
+            }
         }
-
-        return LogQueueFactory.Instance.GetExceptionStream(instanceId, cancellationToken);
     }
 
     public async Task<RunningJobDetails> GetRunningInstanceLongPolling(
