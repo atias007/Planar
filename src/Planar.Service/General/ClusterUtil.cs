@@ -302,6 +302,28 @@ public class ClusterUtil(IServiceScopeFactory serviceScope, ILogger<ClusterUtil>
         }
     }
 
+    public async Task<IAsyncStreamReader<GetRunningJobsLogReply>?> GetRunningLogSse(string instanceId)
+    {
+        var nodes = await GetAllNodes();
+
+        foreach (var node in nodes)
+        {
+            if (node.IsCurrentNode) { continue; }
+
+            try
+            {
+                var reader = CallGetRunningLogSse(node, instanceId);
+                return reader;
+            }
+            catch (RpcException ex)
+            {
+                _logger.LogError(ex, "fail to get running logs sse for fire instance id {InstanceId} data at remote cluster node {Server}:{Port}", instanceId, node.Server, node.ClusterPort);
+            }
+        }
+
+        return null;
+    }
+
     public async Task<IAsyncStreamReader<GetRunningJobsLogReply>?> GetRunningLog(string instanceId)
     {
         var nodes = await GetAllNodes();
@@ -318,6 +340,28 @@ public class ClusterUtil(IServiceScopeFactory serviceScope, ILogger<ClusterUtil>
             catch (RpcException ex)
             {
                 _logger.LogError(ex, "fail to get running logs for fire instance id {InstanceId} data at remote cluster node {Server}:{Port}", instanceId, node.Server, node.ClusterPort);
+            }
+        }
+
+        return null;
+    }
+
+    public async Task<IAsyncStreamReader<GetRunningJobsLogReply>?> GetRunningException(string instanceId)
+    {
+        var nodes = await GetAllNodes();
+
+        foreach (var node in nodes)
+        {
+            if (node.IsCurrentNode) { continue; }
+
+            try
+            {
+                var reader = CallGetRunningException(node, instanceId);
+                return reader;
+            }
+            catch (RpcException ex)
+            {
+                _logger.LogError(ex, "fail to get running exceptions for fire instance id {InstanceId} data at remote cluster node {Server}:{Port}", instanceId, node.Server, node.ClusterPort);
             }
         }
 
@@ -398,12 +442,28 @@ public class ClusterUtil(IServiceScopeFactory serviceScope, ILogger<ClusterUtil>
         await client.ConfigFlushAsync(new Empty(), deadline: GrpcDeadLine);
     }
 
+    private static IAsyncStreamReader<GetRunningJobsLogReply> CallGetRunningLogSse(ClusterNode node, string instanceId)
+    {
+        var client = GetClient(node);
+        var request = new GetRunningJobRequest { InstanceId = instanceId };
+        var stream = client.GetRunningLogSse(request, deadline: GrpcDeadLine);
+        return stream.ResponseStream;
+    }
+
     private static IAsyncStreamReader<GetRunningJobsLogReply> CallGetRunningLogs(ClusterNode node, string instanceId)
     {
         var client = GetClient(node);
         var request = new GetRunningJobRequest { InstanceId = instanceId };
-
         var stream = client.GetRunningLog(request, deadline: GrpcDeadLine);
+        return stream.ResponseStream;
+    }
+
+    private static IAsyncStreamReader<GetRunningJobsLogReply> CallGetRunningException(ClusterNode node, string instanceId)
+    {
+        var client = GetClient(node);
+        var request = new GetRunningJobRequest { InstanceId = instanceId };
+
+        var stream = client.GetRunningException(request, deadline: GrpcDeadLine);
         return stream.ResponseStream;
     }
 

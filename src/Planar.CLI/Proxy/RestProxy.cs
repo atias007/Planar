@@ -35,13 +35,13 @@ internal static class RestProxy
                     UserAgent = $"{Consts.CliUserAgent}{Program.Version}"
                 };
 
-                var serOprions = new JsonSerializerSettings();
-                serOprions.Converters.Add(new NewtonsoftTimeSpanConverter());
-                serOprions.Converters.Add(new NewtonsoftNullableTimeSpanConverter());
+                var serOptions = new JsonSerializerSettings();
+                serOptions.Converters.Add(new NewtonsoftTimeSpanConverter());
+                serOptions.Converters.Add(new NewtonsoftNullableTimeSpanConverter());
 
                 _client = new RestClient(
                     options: options,
-                    configureSerialization: s => s.UseNewtonsoftJson(serOprions),
+                    configureSerialization: s => s.UseNewtonsoftJson(serOptions),
                     configureDefaultHeaders: c =>
                     {
                         c.Add(Consts.CliUserName, Environment.UserName);

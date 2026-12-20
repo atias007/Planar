@@ -836,7 +836,7 @@ public partial class JobDomain(
         {
             if (AppSettings.Cluster.Clustering)
             {
-                var reply = await ClusterUtil.GetRunningLog(instanceId) ?? throw new RestNotFoundException($"instanceId {instanceId} was not found");
+                var reply = await ClusterUtil.GetRunningException(instanceId) ?? throw new RestNotFoundException($"instanceId {instanceId} was not found");
                 await foreach (var response in reply.ReadAllAsync(cancellationToken))
                 {
                     yield return response.Text;

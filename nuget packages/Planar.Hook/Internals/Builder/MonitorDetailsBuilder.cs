@@ -248,17 +248,30 @@ namespace Planar.Hook
         {
             var result = new StringBuilder();
             var offset = '0';
+            #if NETSTANDARD2_0
+            using (var rng = RandomNumberGenerator.Create())
+            {
+                for (var i = 0; i < 18; i++)
+                {
+                    var bytes = new byte[1];
+                    byte value;
+                    do
+                    {
+                        rng.GetBytes(bytes);
+                        value = bytes[0];
+                    }
+                    while (value >= 246);
+
+                    result.Append((char)(offset + value % 10));
+                }
+            }
+#else
             for (var i = 0; i < 18; i++)
             {
-#if NETSTANDARD2_0
-                Random random = new Random(); // The using statement ensures proper disposal.
-                var num = random.Next(offset, offset + 10);
-                var @char = (char)num;
-#else
                 var @char = (char)RandomNumberGenerator.GetInt32(offset, offset + 10);
-#endif
                 result.Append(@char);
             }
+#endif
 
             return result.ToString();
         }

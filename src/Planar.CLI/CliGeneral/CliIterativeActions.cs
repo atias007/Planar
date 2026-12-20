@@ -2,6 +2,7 @@
 using Planar.CLI.CliGeneral;
 using Planar.CLI.Entities;
 using Spectre.Console;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -60,7 +61,7 @@ public static class CliIterativeActions
         for (int i = 0; i < existsData.Count; i++)
         {
             var fireInstanceId = existsData[i];
-            var index = newData.FindIndex(r => r.FireInstanceId == fireInstanceId);
+            var index = newData.FindIndex(r => string.Equals(r.FireInstanceId, fireInstanceId, StringComparison.OrdinalIgnoreCase));
             if (index == -1)
             {
                 UpdateCompletedTableRow(table.Table, i);
@@ -70,7 +71,7 @@ public static class CliIterativeActions
         // add & update existing rows
         foreach (var item in newData)
         {
-            var index = existsData.FindIndex(r => r == item.FireInstanceId);
+            var index = existsData.FindIndex(r => string.Equals(r, item.FireInstanceId, StringComparison.OrdinalIgnoreCase));
             if (index == -1)
             {
                 AddTableRow(table.Table, item);

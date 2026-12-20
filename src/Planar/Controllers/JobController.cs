@@ -471,7 +471,7 @@ public class JobController(JobDomain bl) : BaseController<JobDomain>(bl)
     [NotFoundResponse]
     public async Task GetRunningLog([FromRoute][Required] string instanceId, CancellationToken cancellationToken)
     {
-        var stream = JobDomain.GetRunningLog(instanceId, cancellationToken);
+        var stream = BusinesLayer.GetRunningLog(instanceId, cancellationToken);
 
         Response.ContentType = "text/plain; charset=utf-8";
         HttpContext.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
@@ -495,7 +495,7 @@ public class JobController(JobDomain bl) : BaseController<JobDomain>(bl)
     [NotFoundResponse]
     public async Task GetRunningException([FromRoute][Required] string instanceId, CancellationToken cancellationToken)
     {
-        var stream = JobDomain.GetRunningException(instanceId, cancellationToken);
+        var stream = BusinesLayer.GetRunningException(instanceId, cancellationToken);
 
         Response.ContentType = "text/plain; charset=utf-8";
         HttpContext.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
@@ -519,10 +519,9 @@ public class JobController(JobDomain bl) : BaseController<JobDomain>(bl)
     [NotFoundResponse]
     public async Task GetRunningLogSse([FromRoute][Required] string instanceId, CancellationToken cancellationToken)
     {
-        instanceId = WebUtility.UrlDecode(instanceId);
         var serviceProvider = HttpContext.RequestServices;
         var sse = serviceProvider.GetRequiredService<JobDomainSse>();
-        await sse.GetRunningLog(instanceId, cancellationToken);
+        await sse.GetRunningLogSse(instanceId, cancellationToken);
     }
 
     [ApiExplorerSettings(IgnoreApi = true)]

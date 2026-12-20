@@ -1,4 +1,5 @@
 ﻿using CommonJob;
+using Grpc.Core;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Planar.Common;
@@ -23,19 +24,19 @@ public class JobDomainSse(IServiceProvider serviceProvider) : BaseBL<JobDomainSs
     private static readonly HashSet<string> _runningInstanceIds = [];
     private static readonly TimeSpan _sseTimeout = TimeSpan.FromMinutes(5);
 
-    public async Task GetRunningLog(string instanceId, CancellationToken cancellationToken)
+    public async Task GetRunningLogSse(string instanceId, CancellationToken cancellationToken)
     {
         var httpContext = ServiceProvider.GetRequiredService<IHttpContextAccessor>();
         if (httpContext.HttpContext == null) { return; }
 
         var context = new CommonSseContext(httpContext.HttpContext);
-        await GetRunningLog(instanceId, context, cancellationToken);
+        await GetRunningLogSse(instanceId, context, cancellationToken);
     }
 
-    public async Task GetRunningLog(string instanceId, CommonSseContext context, CancellationToken cancellationToken)
+    public async Task GetRunningLogSse(string instanceId, CommonSseContext context, CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(_fireInstanceId)) { return; }
-        await ValidateRunning(instanceId);
+        var localRunning = await ValidateRunning(instanceId);
 
         lock (_runningInstanceIds)
         {
@@ -47,17 +48,26 @@ public class JobDomainSse(IServiceProvider serviceProvider) : BaseBL<JobDomainSs
             _runningInstanceIds.Add(instanceId);
         }
 
-        JobLogBroker.InterceptingLogMessage += LogJobBroker_InterceptingLogMessage;
-        PlanarBrokerService.InterceptingMessage += PlanarBrokerService_InterceptingMessage;
+        if (localRunning)
+        {
+            JobLogBroker.InterceptingLogMessage += LogJobBroker_InterceptingLogMessage;
+            PlanarBrokerService.InterceptingMessage += PlanarBrokerService_InterceptingMessage;
+        }
+
         try
         {
-            await GetRunningLogInner(instanceId, context, cancellationToken);
+            await GetRunningLogSseInner(instanceId, context, localRunning, cancellationToken);
         }
         finally
         {
-            JobLogBroker.InterceptingLogMessage -= LogJobBroker_InterceptingLogMessage;
-            PlanarBrokerService.InterceptingMessage -= PlanarBrokerService_InterceptingMessage;
+            if (localRunning)
+            {
+                JobLogBroker.InterceptingLogMessage -= LogJobBroker_InterceptingLogMessage;
+                PlanarBrokerService.InterceptingMessage -= PlanarBrokerService_InterceptingMessage;
+            }
+
             _runningInstanceIds.Remove(instanceId);
+            _logQueue.Clear();
         }
     }
 
@@ -70,7 +80,7 @@ public class JobDomainSse(IServiceProvider serviceProvider) : BaseBL<JobDomainSs
         _autoResetEvent.Set();
     }
 
-    private async Task GetRunningLogInner(string instanceId, CommonSseContext context, CancellationToken cancellationToken)
+    private async Task GetRunningLogSseInner(string instanceId, CommonSseContext context, bool localRunning, CancellationToken cancellationToken)
     {
         _fireInstanceId = instanceId;
 
@@ -80,9 +90,40 @@ public class JobDomainSse(IServiceProvider serviceProvider) : BaseBL<JobDomainSs
         cts.Token.Register(() => _autoResetEvent.Set());
 
         // write (up to 50) past logs from queue
-        await PrintLogQueueHistory(context, cts);
+        if (localRunning)
+        {
+            await PrintLocalLogQueueHistory(context, cts);
+        }
+        else
+        {
+        }
 
         // write live logs
+        if (localRunning)
+        {
+            await PrintLocalLiveLog(context, cts);
+        }
+        else
+        {
+            await PrintRemoteLiveLog(context, cts);
+        }
+
+        await context.Flush();
+    }
+
+    private async Task PrintRemoteLiveLog(CommonSseContext context, CancellationTokenSource cts)
+    {
+        var reply = await ClusterUtil.GetRunningLogSse(_fireInstanceId) ?? throw new RestNotFoundException($"instanceId {_fireInstanceId} was not found");
+        await foreach (var response in reply.ReadAllAsync(cts.Token))
+        {
+            if (cts.IsCancellationRequested) { break; }
+            if (response?.Text == null) { continue; }
+            await context.WriteResponse(response.Text, cts.Token);
+        }
+    }
+
+    private async Task PrintLocalLiveLog(CommonSseContext context, CancellationTokenSource cts)
+    {
         while (!cts.IsCancellationRequested)
         {
             var signal = _autoResetEvent.WaitOne(_sseTimeout);
@@ -92,7 +133,7 @@ public class JobDomainSse(IServiceProvider serviceProvider) : BaseBL<JobDomainSs
         }
     }
 
-    private async Task PrintLogQueueHistory(CommonSseContext context, CancellationTokenSource cts)
+    private async Task PrintLocalLogQueueHistory(CommonSseContext context, CancellationTokenSource cts)
     {
         // write (up to 50) past logs from queue
         var log = LogQueueFactory.Instance.PeekNewestLog(_fireInstanceId);
@@ -121,13 +162,16 @@ public class JobDomainSse(IServiceProvider serviceProvider) : BaseBL<JobDomainSs
         _autoResetEvent.Set();
     }
 
-    private async Task ValidateRunning(string instanceId)
+    private async Task<bool> ValidateRunning(string instanceId)
     {
         var scheduler = await GetScheduler();
-        var localRunnings = await scheduler.QueryFireInstances(new FireInstanceQuery { Take = PagedQuery.All });
-        if (!localRunnings.Items.Any(x => x.FireInstanceId == instanceId))
+        var running = await scheduler.QueryFireInstances(new FireInstanceQuery { Take = PagedQuery.All });
+        var fod = running.Items.FirstOrDefault(x => string.Equals(x.FireInstanceId, instanceId, StringComparison.OrdinalIgnoreCase));
+        if (fod == null)
         {
             throw new RestNotFoundException();
         }
+
+        return fod.SchedulerInstanceId == scheduler.SchedulerInstanceId;
     }
 }

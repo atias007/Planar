@@ -34,6 +34,14 @@ public class CommonSseContext
         await WriteResponse(log.ToString(), cancellationToken);
     }
 
+    public async Task Flush()
+    {
+        if (_httpContext != null)
+        {
+            await _httpContext.Response.Body.FlushAsync(_httpContext.RequestAborted);
+        }
+    }
+
     public async Task WriteResponse(string logText, CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(logText)) { return; }

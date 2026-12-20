@@ -7,12 +7,14 @@ using Planar.Service.API;
 using Planar.Service.Exceptions;
 using Planar.Service.General;
 using Quartz;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace Planar;
 
 internal partial class ClusterService(IServiceScopeFactory serviceScopeFactory) : PlanarCluster.PlanarClusterBase
 {
+    private const string fid_not_found = "fire instance id not found";
     private readonly IServiceScopeFactory _serviceScopeFactory = serviceScopeFactory;
 
     // NEED CHECK
@@ -82,7 +84,7 @@ internal partial class ClusterService(IServiceScopeFactory serviceScopeFactory) 
             var jobDomainSse = scope.ServiceProvider.GetRequiredService<JobDomainSse>();
 
             var sse_context = new CommonSseContext(responseStream);
-            await jobDomainSse.GetRunningLog(request.InstanceId, sse_context, context.CancellationToken);
+            await jobDomainSse.GetRunningLogSse(request.InstanceId, sse_context, context.CancellationToken);
         }
         catch (RestValidationException validationEx)
         {
@@ -90,7 +92,51 @@ internal partial class ClusterService(IServiceScopeFactory serviceScopeFactory) 
         }
         catch (RestNotFoundException)
         {
-            context.Status = new Status(StatusCode.NotFound, "fire instance id not found");
+            context.Status = new Status(StatusCode.NotFound, fid_not_found);
+        }
+    }
+
+    public override Task<GetRunningJobsLogHistoryReply> GetRunningLogHistory(GetRunningJobRequest request, ServerCallContext context)
+    {
+        if (!LogQueueFactory.Instance.LogExists(request.InstanceId))
+        {
+            context.Status = new Status(StatusCode.NotFound, fid_not_found);
+        }
+
+        var log = LogQueueFactory.Instance.PeekNewestLog(request.InstanceId);
+        var items = log.Select(l => new GetRunningJobsLogReply { Text = l });
+        var reply = new GetRunningJobsLogHistoryReply();
+        reply.Logs.AddRange(items);
+        return Task.FromResult(reply);
+    }
+
+    public async override Task GetRunningException(GetRunningJobRequest request, IServerStreamWriter<GetRunningJobsLogReply> responseStream, ServerCallContext context)
+    {
+        if (!LogQueueFactory.Instance.LogExists(request.InstanceId))
+        {
+            context.Status = new Status(StatusCode.NotFound, fid_not_found);
+        }
+
+        var log = LogQueueFactory.Instance.GetLogStream(request.InstanceId, context.CancellationToken);
+        await foreach (var l in log)
+        {
+            var reply = new GetRunningJobsLogReply { Text = l };
+            await responseStream.WriteAsync(reply, context.CancellationToken);
+        }
+    }
+
+    public async override Task GetRunningLog(GetRunningJobRequest request, IServerStreamWriter<GetRunningJobsLogReply> responseStream, ServerCallContext context)
+    {
+        if (!LogQueueFactory.Instance.LogExists(request.InstanceId))
+        {
+            context.Status = new Status(StatusCode.NotFound, fid_not_found);
+        }
+
+        var log = LogQueueFactory.Instance.GetExceptionStream(request.InstanceId, context.CancellationToken);
+        await foreach (var l in log)
+        {
+            var reply = new GetRunningJobsLogReply { Text = l };
+            await responseStream.WriteAsync(reply, context.CancellationToken);
         }
     }
 

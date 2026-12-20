@@ -1,6 +1,5 @@
 ﻿using Planar.API.Common.Entities;
 using Planar.CLI.Attributes;
-using Planar.CLI.CliGeneral;
 using Planar.CLI.Entities;
 using Planar.CLI.Proxy;
 using RestSharp;
@@ -112,20 +111,8 @@ public class HistoryCliActions : BaseCliAction<HistoryCliActions>
     public static async Task<CliActionResponse> GetHistoryDataById(CliGetBySomeIdRequest request, CancellationToken cancellationToken = default)
     {
         FillRequiredLong(request, nameof(request.Id));
-        RestRequest restRequest;
-        if (IsOnlyDigits(request.Id))
-        {
-            restRequest = new RestRequest("history/{id}/data", Method.Get)
-                .AddParameter("id", request.Id, ParameterType.UrlSegment);
-        }
-        else
-        {
-            restRequest = new RestRequest("history/by-instanceid/{instanceid}/data", Method.Get)
-                .AddParameter("instanceid", request.Id, ParameterType.UrlSegment);
-        }
-
-        var result = await RestProxy.Invoke(restRequest, cancellationToken);
-        return new CliActionResponse(result, message: result.Content);
+        var path = IsOnlyDigits(request.Id) ? $"history/{request.Id}/data" : $"history/by-instanceid/{request.Id}/data";
+        return await PrintStream(path, isLogFormat: true, cancellationToken);
     }
 
     [Action("odata")]
@@ -177,41 +164,17 @@ public class HistoryCliActions : BaseCliAction<HistoryCliActions>
     public static async Task<CliActionResponse> GetHistoryExceptionById(CliGetBySomeIdRequest request, CancellationToken cancellationToken = default)
     {
         FillRequiredLong(request, nameof(request.Id));
-        RestRequest restRequest;
-        if (IsOnlyDigits(request.Id))
-        {
-            restRequest = new RestRequest("history/{id}/exception", Method.Get)
-            .AddParameter("id", request.Id, ParameterType.UrlSegment);
-        }
-        else
-        {
-            restRequest = new RestRequest("history/by-instanceid/{instanceid}/exception", Method.Get)
-                .AddParameter("instanceid", request.Id, ParameterType.UrlSegment);
-        }
-
-        var result = await RestProxy.Invoke(restRequest, cancellationToken);
-        return new CliActionResponse(result, message: result.Content);
+        var path = IsOnlyDigits(request.Id) ? $"history/{request.Id}/exception" : $"history/by-instanceid/{request.Id}/exception";
+        return await PrintStream(path, isLogFormat: true, cancellationToken);
     }
 
     [Action("log")]
     public static async Task<CliActionResponse> GetHistoryLogById(CliGetBySomeIdRequest request, CancellationToken cancellationToken = default)
     {
         FillRequiredLong(request, nameof(request.Id));
-        RestRequest restRequest;
-        if (IsOnlyDigits(request.Id))
-        {
-            restRequest = new RestRequest("history/{id}/log", Method.Get)
-                .AddParameter("id", request.Id, ParameterType.UrlSegment);
-        }
-        else
-        {
-            restRequest = new RestRequest("history/by-instanceid/{instanceid}/log", Method.Get)
-                .AddParameter("instanceid", request.Id, ParameterType.UrlSegment);
-        }
 
-        var result = await RestProxy.Invoke(restRequest, cancellationToken);
-        var message = CliFormat.GetLogMarkup(result.Content);
-        return new CliActionResponse(result, message: message, formattedMessage: true);
+        var path = IsOnlyDigits(request.Id) ? $"history/{request.Id}/log" : $"history/by-instanceid/{request.Id}/log";
+        return await PrintStream(path, isLogFormat: true, cancellationToken);
     }
 
     [Action("summary")]

@@ -13,6 +13,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Net.Sockets;
 using System.Reflection;
 using System.Text;
@@ -379,6 +380,39 @@ public abstract class BaseCliAction
         {
             tuple.Item3.SetValue(entity, tsValue);
         }
+    }
+
+    protected static async Task<CliActionResponse> PrintStream(string path, bool isLogFormat, CancellationToken cancellationToken)
+    {
+        var builder = new UriBuilder(RestProxy.BaseUri)
+        {
+            Path = path,
+        };
+
+        using var client = new HttpClient();
+        var uri = builder.Uri;
+
+        client.Timeout = TimeSpan.FromSeconds(10);
+        var httpRequest = new HttpRequestMessage(HttpMethod.Get, uri);
+        using var response = await client.SendAsync(httpRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var restResponse = await CliActionResponse.Convert(response);
+            return new CliActionResponse(restResponse);
+        }
+
+        using var body = await response.Content.ReadAsStreamAsync(cancellationToken).Spinner();
+        using var reader = new StreamReader(body);
+
+        while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } value)
+        {
+            if (value == null) { break; }
+            var log = isLogFormat ? CliFormat.GetLogMarkup(value) : value;
+            AnsiConsole.Markup(log ?? string.Empty);
+        }
+
+        return CliActionResponse.Empty;
     }
 
 #pragma warning disable S107 // Methods should not have too many parameters

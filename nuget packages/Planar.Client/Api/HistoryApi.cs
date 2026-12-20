@@ -1,6 +1,6 @@
 ﻿using Planar.Client.Entities;
 using System;
-using System.IO;
+using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -59,47 +59,47 @@ namespace Planar.Client
             return result;
         }
 
-        public async Task<Stream> GetDataAsync(long id, CancellationToken cancellationToken = default)
+        public async Task<IAsyncEnumerable<string>> GetDataAsync(long id, CancellationToken cancellationToken = default)
         {
             ValidateMandatory(id, nameof(id));
 
             var restRequest = new RestRequest("history/{id}/data", HttpMethod.Get)
                .AddSegmentParameter("id", id);
 
-            var result = await _proxy.InvokeStreamAsync(restRequest, cancellationToken);
+            var result = _proxy.InvokeAsyncEnumerableAsync(restRequest, cancellationToken);
             return result;
         }
 
-        public async Task<Stream> GetDataAsync(string instanceId, CancellationToken cancellationToken = default)
+        public async Task<IAsyncEnumerable<string>> GetDataAsync(string instanceId, CancellationToken cancellationToken = default)
         {
             ValidateMandatory(instanceId, nameof(instanceId));
 
             var restRequest = new RestRequest("history/by-instanceid/{instanceid}/data", HttpMethod.Get)
                .AddSegmentParameter("instanceId", instanceId);
 
-            var result = await _proxy.InvokeStreamAsync(restRequest, cancellationToken);
+            var result = _proxy.InvokeAsyncEnumerableAsync(restRequest, cancellationToken);
             return result;
         }
 
-        public async Task<Stream> GetExceptionAsync(long id, CancellationToken cancellationToken = default)
+        public async Task<IAsyncEnumerable<string>> GetExceptionAsync(long id, CancellationToken cancellationToken = default)
         {
             ValidateMandatory(id, nameof(id));
 
             var restRequest = new RestRequest("history/{id}/exception", HttpMethod.Get)
                .AddSegmentParameter("id", id);
 
-            var result = await _proxy.InvokeStreamAsync(restRequest, cancellationToken);
+            var result = _proxy.InvokeAsyncEnumerableAsync(restRequest, cancellationToken);
             return result;
         }
 
-        public async Task<Stream> GetExceptionAsync(string instanceId, CancellationToken cancellationToken = default)
+        public async Task<IAsyncEnumerable<string>> GetExceptionAsync(string instanceId, CancellationToken cancellationToken = default)
         {
             ValidateMandatory(instanceId, nameof(instanceId));
 
             var restRequest = new RestRequest("history/by-instanceid/{instanceid}/exception", HttpMethod.Get)
                .AddSegmentParameter("instanceId", instanceId);
 
-            var result = await _proxy.InvokeStreamAsync(restRequest, cancellationToken);
+            var result = _proxy.InvokeAsyncEnumerableAsync(restRequest, cancellationToken);
             return result;
         }
 
@@ -139,25 +139,25 @@ namespace Planar.Client
             return result;
         }
 
-        public async Task<Stream> GetLogAsync(long id, CancellationToken cancellationToken = default)
+        public async Task<IAsyncEnumerable<string>> GetLogAsync(long id, CancellationToken cancellationToken = default)
         {
             ValidateMandatory(id, nameof(id));
 
             var restRequest = new RestRequest("history/{id}/log", HttpMethod.Get)
                .AddSegmentParameter("id", id);
 
-            var result = await _proxy.InvokeStreamAsync(restRequest, cancellationToken);
+            var result = _proxy.InvokeAsyncEnumerableAsync(restRequest, cancellationToken);
             return result;
         }
 
-        public async Task<Stream> GetLogAsync(string instanceId, CancellationToken cancellationToken = default)
+        public async Task<IAsyncEnumerable<string>> GetLogAsync(string instanceId, CancellationToken cancellationToken = default)
         {
             ValidateMandatory(instanceId, nameof(instanceId));
 
             var restRequest = new RestRequest("history/by-instanceid/{instanceid}/log", HttpMethod.Get)
                .AddSegmentParameter("instanceId", instanceId);
 
-            var result = await _proxy.InvokeStreamAsync(restRequest, cancellationToken);
+            var result = _proxy.InvokeAsyncEnumerableAsync(restRequest, cancellationToken);
             return result;
         }
 
