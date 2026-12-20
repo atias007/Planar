@@ -60,6 +60,10 @@ public static class QuartzServiceConfiguration
 
             q.UsePersistentStore(ps =>
             {
+#if DEBUG
+                ps.UseExecutionHistory();
+#endif
+
                 ps.UseNewtonsoftJsonSerializer(json =>
                 {
                     json.AddCalendarSerializer(new DefaultCalendarSerializer());

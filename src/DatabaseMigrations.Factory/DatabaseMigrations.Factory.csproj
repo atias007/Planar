@@ -95,7 +95,6 @@
     <None Remove="Scripts\Planar_0086 - qurtz_migration_4_6.sql" />
     <None Remove="Scripts\Planar_0087 - qurtz_migration_4_7.sql" />
     <None Remove="Scripts\Planar_0088 - qurtz_migration_4_9.sql" />
-    <None Remove="Scripts\Planar_0089 - qurtz_migration_4_10.sql" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Scripts\Planar_0001 - startup_v1_1_0.sql" />
@@ -185,11 +184,12 @@
     <EmbeddedResource Include="Scripts\Planar_0086 - qurtz_migration_4_6.sql" />
     <EmbeddedResource Include="Scripts\Planar_0087 - qurtz_migration_4_7.sql" />
     <EmbeddedResource Include="Scripts\Planar_0088 - qurtz_migration_4_9.sql" />
-    <EmbeddedResource Include="Scripts\Planar_0089 - qurtz_migration_4_10.sql" />
+    <EmbeddedResource Include="Scripts\Planar_0090 - qurtz_migration_4_10.sql" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="dbup-sqlite" Version="6.0.4" />
     <PackageReference Include="dbup-sqlserver" Version="7.2.0" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
   </ItemGroup>
 </Project>
