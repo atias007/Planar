@@ -2,9 +2,6 @@
 PLAN FOR V 1.8.*
 ----------------
 
-* changes to runningJobDetails dto (client nuget)
--- jobdomain.GetRunningData read data from disk
-* sqlite migration
 * unit test: Limit queue with 20md of data
 * unit test: aggregate exception
 * unit test: 2m effected rows
