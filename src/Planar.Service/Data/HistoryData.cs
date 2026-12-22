@@ -12,6 +12,7 @@ using System.Data.Common;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using static Microsoft.EntityFrameworkCore.DbLoggerCategory;
 
 namespace Planar.Service.Data;
 
@@ -492,6 +493,11 @@ public class HistoryData(PlanarContext context) : BaseDataLayer(context)
         {
             var referenceDate = DateTime.Now.Date.AddDays(-request.LastDays.Value);
             last = last.Where(l => l.StartDate >= referenceDate);
+        }
+
+        if (request.Status != null)
+        {
+            last = last.Where(l => l.Status == (int)request.Status);
         }
 
         var result = await last

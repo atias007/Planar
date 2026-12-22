@@ -1,6 +1,5 @@
 ﻿using Planar.API.Common.Entities;
 using Planar.Common;
-using Planar.Hooks.General;
 using Planar.Service.API.Helpers;
 using Planar.Service.Data;
 using Planar.Service.Exceptions;
@@ -206,6 +205,7 @@ public class HistoryDomain(IServiceProvider serviceProvider) : BaseLazyBL<Histor
         {
             request.JobId = await JobKeyHelper.GetJobId(request.JobId);
         }
+
         var last = await DataLayer.GetLastHistoryCallForJob(request, cancellationToken);
 
         var mapper = new JobLastRunMapper();

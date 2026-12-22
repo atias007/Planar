@@ -134,6 +134,11 @@ namespace Planar.Client
                 restRequest.AddQueryParameter("lastDays", filter.LastDays.GetValueOrDefault());
             }
 
+            if (filter.Status != null)
+            {
+                restRequest.AddQueryParameter("status", filter.Status.ToString());
+            }
+
             restRequest.AddQueryPagingParameter(filter);
             var result = await _proxy.InvokeAsync<PagingResponse<LastRunDetails>>(restRequest, cancellationToken);
             return result;

@@ -223,6 +223,11 @@ public class HistoryCliActions : BaseCliAction<HistoryCliActions>
             restRequest.AddQueryParameter("jobGroup", request.JobGroup);
         }
 
+        if (request.Status != null)
+        {
+            restRequest.AddQueryParameter("status", request.Status.ToString());
+        }
+
         restRequest.AddQueryPagingParameter(request);
         var result = await RestProxy.Invoke<PagingResponse<JobLastRun>>(restRequest, cancellationToken);
         var table = CliTableExtensions.GetTable(result.Data);

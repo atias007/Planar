@@ -38,8 +38,8 @@ namespace SomeJob
 
             SomeMappedInt++;
 
-            var maxDiffranceHours = Configuration.GetValue("Max Diffrance Hours", 12);
-            Logger.LogInformation("Configuration: Max Diffrance Hours={Value} while default is 12", maxDiffranceHours);
+            var maxDifferenceHours = Configuration.GetValue("Max Difference Hours", 12);
+            Logger.LogInformation("Configuration: Max Difference Hours={Value} while default is 12", maxDifferenceHours);
 
             var someSettings = Configuration.GetValue<string>("Some New Settings");
             Logger.LogInformation("Configuration: Some New Settings={Value}", someSettings);
