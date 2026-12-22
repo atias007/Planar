@@ -127,7 +127,6 @@ public class ServiceDomain(IServiceProvider serviceProvider) : BaseLazyBL<Servic
 
     public async Task<AppSettingsInfo> GetServiceInfo()
     {
-        const string secret = "********";
         var result = new AppSettingsInfo
         {
             General = Mapper.Map<GeneralSettingsInfo>(AppSettings.General),
@@ -137,13 +136,27 @@ public class ServiceDomain(IServiceProvider serviceProvider) : BaseLazyBL<Servic
             Retention = Mapper.Map<RetentionSettingsInfo>(AppSettings.Retention),
             Monitor = Mapper.Map<MonitorSettingsInfo>(AppSettings.Monitor),
             Protection = Mapper.Map<ProtectionSettingsInfo>(AppSettings.Protection),
+            Connectors = new ConnectorsSettingsInfo()
         };
+
+        if (AppSettings.Connectors.Smtp != null) { result.Connectors.Smtp = Mapper.Map<SmtpConnectorSettingsInfo>(AppSettings.Connectors.Smtp); }
+        if (AppSettings.Connectors.Rest != null) { result.Connectors.Rest = Mapper.Map<RestConnectorSettingsInfo>(AppSettings.Connectors.Rest); }
+        if (AppSettings.Connectors.Teams != null) { result.Connectors.Teams = Mapper.Map<TeamsConnectorSettingsInfo>(AppSettings.Connectors.Teams); }
+        if (AppSettings.Connectors.TwilioSms != null) { result.Connectors.TwilioSms = Mapper.Map<TwilioSmsConnectorSettingsInfo>(AppSettings.Connectors.TwilioSms); }
+        if (AppSettings.Connectors.Redis != null) { result.Connectors.Redis = Mapper.Map<RedisConnectorSettingsInfo>(AppSettings.Connectors.Redis); }
+        if (AppSettings.Connectors.Telegram != null) { result.Connectors.Telegram = Mapper.Map<TelegramConnectorSettingsInfo>(AppSettings.Connectors.Telegram); }
+        if (AppSettings.Connectors.RabbitMq != null) { result.Connectors.RabbitMq = Mapper.Map<RabbitMqConnectorSettingsInfo>(AppSettings.Connectors.RabbitMq); }
 
         var nodes = await ClusterUtil.GetAllNodes();
         result.General.InstanceIds = nodes.Select(n => n.InstanceId);
         if (UserRole != Roles.Administrator)
         {
-            result.Database.ConnectionString = secret;
+            result.Database.ConnectionString = MaskSecret(result.Database.ConnectionString);
+            result.Connectors.Smtp?.Password = MaskSecret(result.Connectors.Smtp?.Password);
+            result.Connectors.TwilioSms?.AuthToken = MaskSecret(result.Connectors.TwilioSms?.AuthToken) ?? string.Empty;
+            result.Connectors.Redis?.Password = MaskSecret(result.Connectors.Redis?.Password);
+            result.Connectors.RabbitMq?.Password = MaskSecret(result.Connectors.RabbitMq?.Password) ?? string.Empty;
+            result.Connectors.Telegram?.DefaultBotToken = MaskSecret(result.Connectors.Telegram?.DefaultBotToken);
         }
 
         var currentProcess = Process.GetCurrentProcess();
@@ -396,6 +409,15 @@ public class ServiceDomain(IServiceProvider serviceProvider) : BaseLazyBL<Servic
         }
 
         return result;
+    }
+
+    private string? MaskSecret(string? value)
+    {
+        const string secret = "********";
+
+        if (UserRole == Roles.Administrator) { return value; }
+        if (value == null) { return null; }
+        return secret;
     }
 
     private static string? ServiceVersion

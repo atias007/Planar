@@ -23,7 +23,7 @@ namespace SomeJob
         {
         }
 
-        public override async Task ExecuteJob(IJobExecutionContext context)
+        public override async ValueTask ExecuteJob(IJobExecutionContext context, CancellationToken cancellationToken = default)
         {
             var factory = ServiceProvider.GetRequiredService<IBaseJob>();
             var child = ServiceProvider.GetRequiredService<WorkerChild>();

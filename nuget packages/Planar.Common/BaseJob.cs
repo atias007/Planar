@@ -11,7 +11,6 @@ using System.Reflection;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using YamlDotNet.Core.Tokens;
 using Timer = System.Timers.Timer;
 
 namespace Planar.Job
@@ -29,6 +28,7 @@ namespace Planar.Job
         private IHostedJobProperties _hostedProperties;
         private CancellationTokenSource _timeoutCancelTokenSource;
         private CancellationTokenSource _linkedCancelTokenSource;
+
 #else
         private BaseJobFactory _baseJobFactory = null!;
         private IConfiguration _configuration = null!;
@@ -41,6 +41,8 @@ namespace Planar.Job
         private CancellationTokenSource? _timeoutCancelTokenSource;
         private CancellationTokenSource? _linkedCancelTokenSource;
 #endif
+
+        private CancellationToken _jobCancelToken => _linkedCancelTokenSource?.Token ?? CancellationToken.None;
 
         private bool _isHosted = false;
         private JobExecutionContext _context = new JobExecutionContext();
@@ -91,7 +93,7 @@ namespace Planar.Job
 
         public abstract void Configure(IConfigurationBuilder configurationBuilder, IJobExecutionContext context);
 
-        public abstract Task ExecuteJob(IJobExecutionContext context);
+        public abstract ValueTask ExecuteJob(IJobExecutionContext context, CancellationToken cancellationToken = default);
 
         public abstract void RegisterServices(IConfiguration configuration, IServiceCollection services, IJobExecutionContext context);
 
@@ -137,12 +139,12 @@ namespace Planar.Job
 
                 var timeout = _context.TriggerDetails.Timeout;
                 if (timeout == null || timeout.Value.TotalSeconds < 1) { timeout = TimeSpan.FromHours(2); }
-                SetContextTimeoutCancellationToken(timeout.Value, cancellationToken);
+                var ct = GetContextTimeoutCancellationToken(timeout.Value, cancellationToken);
 
                 LogStartExecute();
 
                 _baseJobFactory.StartTiming();
-                await ExecuteJob(_context);
+                await ExecuteJob(_context, ct);
                 _timeoutTimer?.Stop();
                 _baseJobFactory.StopTiming();
 
@@ -285,7 +287,7 @@ namespace Planar.Job
             throw new PlanarJobException("Fail to initialize message broker. Communication to planar fail");
         }
 
-        private void SetContextTimeoutCancellationToken(TimeSpan timeout, CancellationToken cancellationToken)
+        private CancellationToken GetContextTimeoutCancellationToken(TimeSpan timeout, CancellationToken cancellationToken)
         {
             if (!_isHosted)
             {
@@ -297,7 +299,7 @@ namespace Planar.Job
 
             _timeoutCancelTokenSource = new CancellationTokenSource(timeout);
             _linkedCancelTokenSource = CancellationTokenSource.CreateLinkedTokenSource(_timeoutCancelTokenSource.Token, cancellationToken);
-            _context.CancellationToken = _linkedCancelTokenSource.Token;
+            return _linkedCancelTokenSource.Token;
         }
 
         private async Task<bool> SafeStartMqttClient(TimeSpan connectTimeout)
@@ -324,7 +326,7 @@ namespace Planar.Job
             catch
             {
                 await MqttClient.StopAsync(_context.FireInstanceId);
-                await Task.Delay(500, _context.CancellationToken);
+                await Task.Delay(500, _jobCancelToken);
                 return false;
             }
         }
@@ -336,7 +338,7 @@ namespace Planar.Job
             for (int i = 0; i < count; i++)
             {
                 await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.HealthCheck);
-                await Task.Delay(50, _context.CancellationToken);
+                await Task.Delay(50, _jobCancelToken);
             }
         }
 
@@ -389,7 +391,7 @@ namespace Planar.Job
 
             Logger = ServiceProvider.GetRequiredService<ILogger>();
             LogVersion();
-            ExecuteJob(_context).Wait(_timeoutCancelTokenSource?.Token ?? CancellationToken.None);
+            ExecuteJob(_context, _jobCancelToken);
 
             var result = new UnitTestResult
             {
@@ -667,7 +669,7 @@ namespace Planar.Job
 
                 ValidateJobExecutionContext(ctx);
 
-                _baseJobFactory = new BaseJobFactory(ctx);
+                _baseJobFactory = new BaseJobFactory(ctx, _jobCancelToken);
 
                 FilterJobData(ctx.MergedJobDataMap);
                 FilterJobData(ctx.JobDetails.JobDataMap);

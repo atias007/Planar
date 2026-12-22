@@ -119,9 +119,6 @@ namespace Planar.Common
 
         public string Environment { get; private set; }
 
-        [JsonIgnore]
-        public CancellationToken CancellationToken { get; set; }
-
         private static string GenerateFireInstanceId()
         {
             var result = new StringBuilder();

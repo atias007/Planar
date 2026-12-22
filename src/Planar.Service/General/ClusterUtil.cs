@@ -3,22 +3,21 @@ using Grpc.Core;
 using Grpc.Net.Client;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Planar.API.Common.Entities;
 using Planar.Common;
 using Planar.Common.Exceptions;
 using Planar.Service.Data;
-using Planar.Service.Model;
-using Planar.Service.Model.DataObjects;
 using Polly;
 using Polly.Retry;
 using Quartz;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Xml.Linq;
+using Twilio.Http;
 using ClusterNode = Planar.Service.Model.ClusterNode;
-using RetryPolicy = Polly.Retry.RetryPolicy;
 
 namespace Planar.Service.General;
 
@@ -448,6 +447,15 @@ public class ClusterUtil(IServiceScopeFactory serviceScope, ILogger<ClusterUtil>
         var request = new GetRunningJobRequest { InstanceId = instanceId };
         var stream = client.GetRunningLogSse(request, deadline: GrpcDeadLine);
         return stream.ResponseStream;
+    }
+
+    private static async Task<IEnumerable<string>> CallGetRunningLogHistory(ClusterNode node, string instanceId)
+    {
+        var client = GetClient(node);
+        var request = new GetRunningJobRequest { InstanceId = instanceId };
+        var reply = await client.GetRunningLogHistoryAsync(request, deadline: GrpcDeadLine);
+        var logs = reply.Logs.Select(l => l.Text);
+        return logs;
     }
 
     private static IAsyncStreamReader<GetRunningJobsLogReply> CallGetRunningLogs(ClusterNode node, string instanceId)

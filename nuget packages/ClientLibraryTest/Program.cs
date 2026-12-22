@@ -12,13 +12,8 @@ var client = provider.GetRequiredService<IPlanarClient>();
 var monitors = await client.Monitor.ListAsync();
 Console.WriteLine(monitors);
 
-var logStream = await client.History.GetLogAsync(281);
+/// var logStream = await client.History.GetLogAsync(281);
 // convert logStream to byte[]
-
-byte[] buffer = new byte[logStream.Length];
-// Read the entire stream into the byte array
-await logStream.ReadExactlyAsync(buffer, 0, (int)logStream.Length);
-////await File.WriteAllBytesAsync(@"C:\temp\log_281.txt", buffer);
 
 var odata = await client.History.ODataAsync(new ODataFilter { Filter = "triggerid eq 'manual'", Select = "jobname,jobid" });
 Console.WriteLine(odata);

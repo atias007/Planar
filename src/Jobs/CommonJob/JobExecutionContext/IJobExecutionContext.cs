@@ -18,6 +18,5 @@ namespace Planar.Job
         ITriggerDetail TriggerDetails { get; }
         IDataMap MergedJobDataMap { get; }
         string Environment { get; }
-        CancellationToken CancellationToken { get; }
     }
 }

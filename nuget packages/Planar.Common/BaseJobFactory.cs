@@ -19,13 +19,15 @@ namespace Planar.Job
         private readonly IJobExecutionContext _context;
         private readonly List<Exception> _exceptions = new List<Exception>();
         private readonly Stopwatch _stopWatch = new Stopwatch();
+        private readonly CancellationToken _jobCancelToken;
         private int? _effectedRows;
         private int? _progress;
         private int _counter;
 
-        public BaseJobFactory(IJobExecutionContext context)
+        public BaseJobFactory(IJobExecutionContext context, CancellationToken jobCancelToken)
         {
             _context = context;
+            _jobCancelToken = jobCancelToken;
             _isNowOverrideValueExists = _context.MergedJobDataMap.Exists(Consts.NowOverrideValue);
             if (_isNowOverrideValueExists)
             {
@@ -82,7 +84,7 @@ namespace Planar.Job
             if (ex == null) { return; }
             Guards.ThrowIfGreaterThan(maxItems, 1000, nameof(maxItems));
 
-            await _semaphoreSlim.WaitAsync(_context.CancellationToken);
+            await _semaphoreSlim.WaitAsync(_jobCancelToken);
             try
             {
                 var message = new ExceptionDto(ex);
@@ -183,7 +185,7 @@ namespace Planar.Job
 
         public async Task IncreaseEffectedRowsAsync(int value = 1)
         {
-            await _semaphoreSlim.WaitAsync(_context.CancellationToken);
+            await _semaphoreSlim.WaitAsync(_jobCancelToken);
             try
             {
                 _effectedRows = (_effectedRows ?? 0) + value;
@@ -206,7 +208,7 @@ namespace Planar.Job
         {
             if (_effectedRows == value) { return; }
 
-            await _semaphoreSlim.WaitAsync(_context.CancellationToken);
+            await _semaphoreSlim.WaitAsync(_jobCancelToken);
             try
             {
                 _effectedRows = value;
@@ -333,7 +335,7 @@ namespace Planar.Job
 
         public async Task RaiseCustomEventAsync(CustomMonitorEvents customMonitorEvents, string message)
         {
-            await _semaphoreSlim.WaitAsync(_context.CancellationToken);
+            await _semaphoreSlim.WaitAsync(_jobCancelToken);
             try
             {
                 var number = ((int)customMonitorEvents) - 399;
@@ -358,7 +360,7 @@ namespace Planar.Job
 #endif
         {
             ValidateInvokeJobOptions(options);
-            await _semaphoreSlim.WaitAsync(_context.CancellationToken);
+            await _semaphoreSlim.WaitAsync(_jobCancelToken);
             try
             {
                 var entity = new { Id = id, Options = options };
@@ -378,7 +380,7 @@ namespace Planar.Job
 #endif
         {
             ValidateInvokeJobOptions(options);
-            await _semaphoreSlim.WaitAsync(_context.CancellationToken);
+            await _semaphoreSlim.WaitAsync(_jobCancelToken);
             try
             {
                 var entity = new { Id = id, DueDate = dueDate, Options = options };

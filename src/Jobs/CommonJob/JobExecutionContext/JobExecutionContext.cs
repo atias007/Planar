@@ -25,6 +25,5 @@ namespace Planar.Job
         public IJobDetail JobDetails { get; set; } = new JobDetail();
         public ITriggerDetail TriggerDetails { get; set; } = new TriggerDetail();
         public string Environment { get; set; } = string.Empty;
-        public CancellationToken CancellationToken { get; set; } = default;
     }
 }

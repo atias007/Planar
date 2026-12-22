@@ -7,7 +7,6 @@ using Planar.Common.Validation;
 using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Globalization;
 using System.Linq;
 using System.Net.Security;
 using System.Text;
@@ -215,7 +214,7 @@ public static class AppSettings
         Protection.MaxMemoryUsage = GetSettings(configuration, EC.ProtectionMaxMemoryUsage, protection, "max memory usage", 5000);
         Protection.RestartOnHighMemoryUsage = GetSettings(configuration, EC.ProtectionRestartOnHighMemoryUsage, protection, "restart on high memory usage", true);
         Protection.WaitBeforeRestart = GetSettings(configuration, EC.ProtectionWaitBeforeRestart, protection, "wait before restart", TimeSpan.FromMinutes(5));
-        Protection.RegularRestartExpression = GetSettings(configuration, EC.RegularRestartExpression, protection, "regular restart expression", string.Empty);
+        Protection.RegularRestartExpression = GetNullableSettings(configuration, EC.RegularRestartExpression, protection, "regular restart expression");
 
         ValidateMinimumValue(Protection.MaxMemoryUsage, minimum: 1000, "max memory usage");
 
@@ -259,8 +258,8 @@ public static class AppSettings
         const string endpoints_have_value = "rabbitmq endpoints have value";
         const string ssl_has_value = "rabbitmq ssl has value";
 
-        Connectors.Rest = RestConnectorSettings.GetInstance(GetSettings(configuration, string.Empty, "connectors:rest", "default url", string.Empty));
-        Connectors.Teams = TeamsConnectorSettings.GetInstance(GetSettings(configuration, string.Empty, "connectors:teams", "default url", string.Empty));
+        Connectors.Rest = RestConnectorSettings.GetInstance(GetNullableSettings(configuration, string.Empty, "connectors:rest", "default url"));
+        Connectors.Teams = TeamsConnectorSettings.GetInstance(GetNullableSettings(configuration, string.Empty, "connectors:teams", "default url"));
 
         Connectors.TwilioSms = TwilioSmsConnectorSettings.GetInstance(
             GetSettings(configuration, string.Empty, connectors_twilio_sms, "account sid", string.Empty),
@@ -268,17 +267,17 @@ public static class AppSettings
             GetSettings(configuration, string.Empty, connectors_twilio_sms, "from number", string.Empty)
         );
 
-        Connectors.TwilioSms?.DefaultPhonePrefix = GetSettings(configuration, string.Empty, connectors_twilio_sms, "default phone prefix", string.Empty);
+        Connectors.TwilioSms?.DefaultPhonePrefix = GetNullableSettings(configuration, string.Empty, connectors_twilio_sms, "default phone prefix");
 
         Connectors.Redis = RedisConnectorSettings.GetInstance([.. GetSettings(configuration, string.Empty, connectors_redis, "endpoints", string.Empty).Split(',')]);
-        Connectors.Redis?.Password = GetSettings(configuration, string.Empty, connectors_redis, "password", string.Empty);
-        Connectors.Redis?.User = GetSettings(configuration, string.Empty, connectors_redis, "user", string.Empty);
+        Connectors.Redis?.Password = GetNullableSettings(configuration, string.Empty, connectors_redis, "password");
+        Connectors.Redis?.User = GetNullableSettings(configuration, string.Empty, connectors_redis, "user");
         Connectors.Redis?.Database = GetSettings(configuration, string.Empty, connectors_redis, "db", (ushort)0);
-        Connectors.Redis?.StreamName = GetSettings(configuration, string.Empty, connectors_redis, "stream name", string.Empty);
+        Connectors.Redis?.StreamName = GetNullableSettings(configuration, string.Empty, connectors_redis, "stream name");
         Connectors.Redis?.StreamSize = GetSettings(configuration, string.Empty, connectors_redis, "stream size", 1000);
-        Connectors.Redis?.PubSubChannel = GetSettings(configuration, string.Empty, connectors_redis, "pub sub channel", string.Empty);
+        Connectors.Redis?.PubSubChannel = GetNullableSettings(configuration, string.Empty, connectors_redis, "pub sub channel");
         Connectors.Redis?.Ssl = GetSettings(configuration, string.Empty, connectors_redis, "ssl", false);
-        Connectors.Redis?.ServiceName = GetSettings(configuration, string.Empty, connectors_redis, "service name", string.Empty);
+        Connectors.Redis?.ServiceName = GetNullableSettings(configuration, string.Empty, connectors_redis, "service name");
         if (string.IsNullOrWhiteSpace(Connectors.Redis?.StreamName)) { Connectors.Redis?.StreamName = null; }
         ValidateMinimumValue(Connectors.Redis?.StreamSize, minimum: 50, "redis stream size");
 
@@ -288,8 +287,8 @@ public static class AppSettings
             GetSettings(configuration, string.Empty, connectors_rabbitmq, "password", string.Empty));
 
         Connectors.RabbitMq?.VirtualHost = GetSettings(configuration, string.Empty, connectors_rabbitmq, "virtual host", "/");
-        Connectors.RabbitMq?.Exchange = GetSettings(configuration, string.Empty, connectors_rabbitmq, "exchange", string.Empty);
-        Connectors.RabbitMq?.RoutingKey = GetSettings(configuration, string.Empty, connectors_rabbitmq, "routing key", string.Empty);
+        Connectors.RabbitMq?.Exchange = GetNullableSettings(configuration, string.Empty, connectors_rabbitmq, "exchange");
+        Connectors.RabbitMq?.RoutingKey = GetNullableSettings(configuration, string.Empty, connectors_rabbitmq, "routing key");
         var ssl = GetSettings(configuration, string.Empty, connectors_rabbitmq, "ssl:enable", false);
         if (ssl)
         {
@@ -297,8 +296,8 @@ public static class AppSettings
             {
                 Enable = ssl,
                 PolicyErrors = GetSettings(configuration, string.Empty, connectors_rabbitmq, "ssl:policy errors", "none"),
-                CertPassphrase = GetSettings(configuration, string.Empty, connectors_rabbitmq, "ssl:cert passphrase", string.Empty),
-                CertPath = GetSettings(configuration, string.Empty, connectors_rabbitmq, "ssl:cert path", string.Empty)
+                CertPassphrase = GetNullableSettings(configuration, string.Empty, connectors_rabbitmq, "ssl:cert passphrase"),
+                CertPath = GetNullableSettings(configuration, string.Empty, connectors_rabbitmq, "ssl:cert path")
             };
         }
 
@@ -318,18 +317,18 @@ public static class AppSettings
         }
 
         Connectors.Telegram = TelegramConnectorSettings.GetInstance(
-            GetSettings(configuration, string.Empty, "connectors:telegram", "bot token", string.Empty),
-            GetSettings(configuration, string.Empty, "connectors:telegram", "chat id", string.Empty)
+            GetNullableSettings(configuration, string.Empty, "connectors:telegram", "bot token"),
+            GetNullableSettings(configuration, string.Empty, "connectors:telegram", "chat id")
             );
 
         Connectors.Smtp = SmtpConnectorSettings.GetInstance(GetSettings(configuration, EC.SmtpHost, connectors_smtp, "host", string.Empty));
         Connectors.Smtp?.Port = GetSettings(configuration, EC.SmtpPort, connectors_smtp, "port", 25);
-        Connectors.Smtp?.FromAddress = GetSettings(configuration, EC.SmtpFromAddress, connectors_smtp, "from address", string.Empty);
-        Connectors.Smtp?.FromName = GetSettings(configuration, EC.SmtpFromName, connectors_smtp, "from name", string.Empty);
-        Connectors.Smtp?.Username = GetSettings(configuration, EC.SmtpUsername, connectors_smtp, "username", string.Empty);
-        Connectors.Smtp?.Password = GetSettings(configuration, EC.SmtpPassword, connectors_smtp, "password", string.Empty);
+        Connectors.Smtp?.FromAddress = GetNullableSettings(configuration, EC.SmtpFromAddress, connectors_smtp, "from address");
+        Connectors.Smtp?.FromName = GetNullableSettings(configuration, EC.SmtpFromName, connectors_smtp, "from name");
+        Connectors.Smtp?.Username = GetNullableSettings(configuration, EC.SmtpUsername, connectors_smtp, "username");
+        Connectors.Smtp?.Password = GetNullableSettings(configuration, EC.SmtpPassword, connectors_smtp, "password");
         Connectors.Smtp?.UseDefaultCredentials = GetSettings(configuration, EC.UseSmtpDefaultCredentials, connectors_smtp, "default credentials", false);
-        Connectors.Smtp?.HtmlImageInternalBaseUrl = GetSettings(configuration, EC.SmtpHtmlImageInternalBaseUrl, connectors_smtp, "html image internal base url", string.Empty);
+        Connectors.Smtp?.HtmlImageInternalBaseUrl = GetNullableSettings(configuration, EC.SmtpHtmlImageInternalBaseUrl, connectors_smtp, "html image internal base url");
         if (Connectors.Smtp != null)
         {
             var imageMode = GetSettings(configuration, EC.SmtpHtmlImageMode, connectors_smtp, "html image mode", "embedded");
@@ -508,6 +507,17 @@ public static class AppSettings
 
         // Default Value
         property ??= defaultValue;
+
+        return property;
+    }
+
+    public static string? GetNullableSettings(IConfiguration configuration, string environmentKey, string section, string appSettingsKey)
+    {
+        // Environment Variable
+        var property = configuration.GetValue<string>(environmentKey);
+
+        // AppSettings File
+        property ??= configuration.GetValue<string>($"{section}:{appSettingsKey}");
 
         return property;
     }

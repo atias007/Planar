@@ -540,8 +540,6 @@ namespace Planar.Client
                 Name = status.JobName,
                 Progress = 100,
                 RunTime = TimeSpan.FromMilliseconds(status.Duration.GetValueOrDefault()),
-                TriggerGroup = status.TriggerGroup,
-                TriggerId = status.TriggerId,
                 TriggerName = status.TriggerName
             };
 

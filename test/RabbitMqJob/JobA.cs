@@ -75,7 +75,7 @@ internal class JobA : BaseJob
     {
     }
 
-    public override async Task ExecuteJob(IJobExecutionContext context)
+    public override async ValueTask ExecuteJob(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         Logger.LogInformation(Configuration["x"]);
         Logger.LogInformation(Configuration["y"]);
@@ -96,7 +96,7 @@ internal class JobA : BaseJob
             await IncreaseEffectedRowsAsync();
             current++;
             await base.UpdateProgressAsync(current, total);
-            await Task.Delay(3000, context.CancellationToken);
+            await Task.Delay(3000, cancellationToken);
         }
     }
 
