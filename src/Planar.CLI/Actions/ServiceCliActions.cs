@@ -1,4 +1,5 @@
-﻿using Planar.API.Common.Entities;
+﻿using Planar.API.Common;
+using Planar.API.Common.Entities;
 using Planar.CLI.Attributes;
 using Planar.CLI.CliGeneral;
 using Planar.CLI.DataProtect;
@@ -74,11 +75,47 @@ public class ServiceCliActions : BaseCliAction<ServiceCliActions>
                      new (result.Data.Retention){ Title=nameof(result.Data.Retention) },
                      new (result.Data.Monitor){ Title=nameof(result.Data.Monitor) },
                      new (result.Data.Protection) { Title = nameof(result.Data.Protection)},
-                     new (result.Data.Connectors) { Title = nameof(result.Data.Connectors)},
             };
 
         return new CliActionResponse(result, data);
     }
+
+    [Action("connectors")]
+    public static async Task<CliActionResponse> GetConnectors(CancellationToken cancellationToken = default)
+    {
+        var restRequest = new RestRequest(c_service, Method.Get);
+        var result = await RestProxy.Invoke<AppSettingsInfo>(restRequest, cancellationToken);
+
+        var data =
+            result.Data == null || result.Data.Connectors == null ?
+            [] :
+            new List<CliDumpObject>
+            {
+                new (Coalcase(result.Data.Connectors.RabbitMq, Empty)) { Title = nameof(result.Data.Connectors.RabbitMq)},
+                new (Coalcase(result.Data.Connectors.Redis, Empty)) { Title = nameof(result.Data.Connectors.Redis)},
+                new (Coalcase(result.Data.Connectors.Rest, Empty)) { Title = nameof(result.Data.Connectors.Rest)},
+                new (Coalcase(result.Data.Connectors.Smtp, Empty)) { Title = nameof(result.Data.Connectors.Smtp)},
+                new (Coalcase(result.Data.Connectors.Teams, Empty)) { Title = nameof(result.Data.Connectors.Teams)},
+                new (Coalcase(result.Data.Connectors.Telegram, Empty)) { Title = nameof(result.Data.Connectors.Telegram)},
+                new (Coalcase(result.Data.Connectors.TwilioSms, Empty)) { Title = nameof(result.Data.Connectors.TwilioSms)},
+            };
+
+        return new CliActionResponse(result, data);
+    }
+
+    private static object? Coalcase(object? obj1, object? obj2)
+    {
+        if (obj1 != null) { return obj1; }
+        return obj2;
+    }
+
+    public record EmptyConnector
+    {
+        [DisplayFormat(SpecialFormat = SpecialFormat.Warning)]
+        public string NotDefined { get; set; } = "-";
+    }
+
+    private  readonly static EmptyConnector Empty = new EmptyConnector();
 
     [Action("version")]
     public static async Task<CliActionResponse> GetVersion(CancellationToken cancellationToken = default)

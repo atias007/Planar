@@ -6,7 +6,9 @@ public enum SpecialFormat
 {
     None,
     Log,
-    Duration
+    Duration,
+    Warning,
+    Error
 }
 
 [AttributeUsage(AttributeTargets.Property)]

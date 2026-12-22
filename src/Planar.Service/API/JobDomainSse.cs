@@ -96,6 +96,7 @@ public class JobDomainSse(IServiceProvider serviceProvider) : BaseBL<JobDomainSs
         }
         else
         {
+            await PrintRemoteLogQueueHistory(context, cts);
         }
 
         // write live logs
@@ -150,7 +151,13 @@ public class JobDomainSse(IServiceProvider serviceProvider) : BaseBL<JobDomainSs
     {
         // write (up to 50) past logs from queue
         if (!AppSettings.Cluster.Clustering) { return; }
-        var reply = await ClusterUtil.hist(_fireInstanceId) ?? throw new RestNotFoundException($"instanceId {_fireInstanceId} was not found");
+        var reply = await ClusterUtil.GetRunningLogHistory(_fireInstanceId) ?? throw new RestNotFoundException($"instanceId {_fireInstanceId} was not found");
+        foreach (var item in reply)
+        {
+            if (cts.IsCancellationRequested) { break; }
+            if (item == null) { continue; }
+            await context.WriteResponse(item, cts.Token);
+        }
     }
 
     private async Task PrintLogQueueLive(CommonSseContext context, CancellationTokenSource cts)
