@@ -2,6 +2,11 @@
 PLAN FOR V 1.8.*
 ----------------
 
+- remove jobsettings file load from planar context
+- remove merged data map from planar context - create the merged in client nuget
+- create message pack planar context
+
+* unit test: test 499 status code ==> call job apply, hold with breakpoint, cancel the request, run the break point until this line
 * unit test: Limit queue with 20md of data
 * unit test: aggregate exception
 * unit test: 2m effected rows

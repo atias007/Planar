@@ -123,6 +123,28 @@ public class HttpResponseExceptionFilter : IActionFilter, IOrderedFilter
 
     public void OnActionExecuted(ActionExecutedContext context)
     {
+        if (context.HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            context.Result = new ObjectResult(null)
+            {
+                StatusCode = StatusCodes.Status499ClientClosedRequest,
+            };
+
+            context.ExceptionHandled = true;
+            return;
+        }
+
+        if (context.Exception is RestClientCancelException cex)
+        {
+            context.Result = new ObjectResult(cex.Value)
+            {
+                StatusCode = StatusCodes.Status499ClientClosedRequest,
+            };
+
+            context.ExceptionHandled = true;
+            return;
+        }
+
         if (context.Exception is RestServiceUnavailableException unavailableException)
         {
             HandleRestUnavailableException(context, unavailableException);

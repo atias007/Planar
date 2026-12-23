@@ -341,16 +341,8 @@ namespace Planar.Job
                     await MqttClient.StartAsync(properties.PlanarHostname, properties.PlanarPort);
                     await Task.Delay(4_000, _mainCancellationTokenSource.Token);
                 }
-                await MqttClient.PingAsync();
 
-                if (MqttClient.IsConnected)
-                {
-                    logger.LogInformation("Success to ping Planar server ({Hostname}:{Port})", properties.PlanarHostname, properties.PlanarPort);
-                }
-                else
-                {
-                    logger.LogWarning("Failed to ping Planar server ({Hostname}:{Port}). Will retry in 15 minutes", properties.PlanarHostname, properties.PlanarPort);
-                }
+                await ExecutePing(properties, logger);
             }
             catch (Exception ex)
             {
@@ -358,6 +350,41 @@ namespace Planar.Job
                 {
                     logger.LogWarning(ex, "Failed to ping Planar server ({Hostname}:{Port}). Will retry in 15 minutes", properties.PlanarHostname, properties.PlanarPort);
                 }
+            }
+        }
+
+        private async static Task ExecutePing(IHostedJobProperties properties, ILogger logger, int count = 0)
+        {
+            try
+            {
+                await MqttClient.PingAsync();
+                if (_mainCancellationTokenSource.Token.IsCancellationRequested) { return; }
+
+                if (MqttClient.IsConnected)
+                {
+                    logger.LogInformation("Success to ping Planar server ({Hostname}:{Port})", properties.PlanarHostname, properties.PlanarPort);
+                    return;
+                }
+
+                if (count < 3)
+                {
+                    await ExecutePing(properties, logger, count + 1);
+                    return;
+                }
+
+                logger.LogWarning("Failed to ping Planar server ({Hostname}:{Port}). Will retry in 15 minutes", properties.PlanarHostname, properties.PlanarPort);
+            }
+            catch (Exception ex)
+            {
+                if (_mainCancellationTokenSource.Token.IsCancellationRequested) { return; }
+
+                if (count < 3)
+                {
+                    await ExecutePing(properties, logger, count + 1);
+                    return;
+                }
+
+                logger.LogWarning(ex, "Failed to ping Planar server ({Hostname}:{Port}). Will retry in 15 minutes", properties.PlanarHostname, properties.PlanarPort);
             }
         }
 

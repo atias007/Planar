@@ -16,12 +16,6 @@ public class GroupCliActions : BaseCliAction<GroupCliActions>
 {
     private const string c_group = "group";
 
-    [Action("apply")]
-    public static async Task<CliActionResponse> Apply(CliApplyRequest request, CancellationToken cancellationToken = default)
-    {
-        return await Apply(c_group, request, cancellationToken);
-    }
-
     [Action("add")]
     public static async Task<CliActionResponse> Add(CliAddGroupRequest request, CancellationToken cancellationToken = default)
     {

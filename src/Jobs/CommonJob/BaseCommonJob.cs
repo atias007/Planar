@@ -336,7 +336,7 @@ where TProperties : class, IJobProperties, new()
         FireInstanceId = context.FireInstanceId;
 
         string? path = null;
-        if (Properties is IPathJobProperties pathProperties)
+        if (Properties is IFileJobProperties pathProperties)
         {
             path = pathProperties.Path;
         }

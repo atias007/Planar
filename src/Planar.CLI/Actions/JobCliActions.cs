@@ -14,12 +14,10 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
-using System.Net.Mime;
 using System.Reflection;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace Planar.CLI.Actions;
 
@@ -56,13 +54,6 @@ public class JobCliActions : BaseCliAction<JobCliActions>
         {
             return await AddUpdateApplyRemoteFilename(pathInfo, restRequest, OperationType.Add, cancellationToken);
         }
-    }
-
-    [Action("apply")]
-    [NullRequest]
-    public static async Task<CliActionResponse> ApplyJob(CliApplyRequest request, CancellationToken cancellationToken = default)
-    {
-        return await Apply("job", request, cancellationToken);
     }
 
     [Action("cancel-auto-resume")]

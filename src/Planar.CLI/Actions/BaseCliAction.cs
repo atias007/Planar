@@ -106,10 +106,12 @@ public abstract class BaseCliAction
         }
 
         AnsiConsole.MarkupLine("[gray] > send apply request...[/]");
-        var restRequestAdd = new RestRequest($"{kind}/apply", Method.Post)
+        var restRequestApply = new RestRequest($"{kind}/apply", Method.Post)
             .AddStringBody(body, CliConsts.YamlContentType);
 
-        var resultApply = await RestProxy.Invoke<CliApplyResponse>(restRequestAdd, cancellationToken);
+        restRequestApply.Timeout = TimeSpan.FromSeconds(60);
+
+        var resultApply = await RestProxy.Invoke<CliApplyResponse>(restRequestApply, cancellationToken);
         var tables = CliTableExtensions.GetTable(resultApply.Data);
         return new CliActionResponse(resultApply, tables);
     }

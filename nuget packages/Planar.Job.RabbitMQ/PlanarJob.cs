@@ -52,6 +52,7 @@ namespace Planar.Job
             catch (Exception ex)
             {
                 _logger.LogCritical(ex, "Fail to start rabbitmq planar hosted job");
+                await Task.Delay(5_000);
             }
             finally
             {
