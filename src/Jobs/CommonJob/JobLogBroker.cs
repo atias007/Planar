@@ -288,7 +288,7 @@ public sealed class JobLogBroker : IDisposable
         var result = new JobExecutionContext
         {
             JobSettings = new Dictionary<string, string?>(settings),
-            MergedJobDataMap = ConvertDataMap(context.MergedJobDataMap),
+            //// MergedJobDataMap = ConvertDataMap(context.MergedJobDataMap), ==> skip the merged job data map because it is not needed and it can be very large
             FireInstanceId = context.FireInstanceId,
             FireTime = context.FireTimeUtc,
             NextFireTime = context.NextFireTimeUtc,

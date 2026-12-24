@@ -2,7 +2,7 @@
 
 namespace Planar.Job.Attributes
 {
-    public abstract class DataAttribute : Attribute
+    public abstract class MergedDataAttribute : Attribute
     {
         public bool ReadOnly { get; set; }
     }

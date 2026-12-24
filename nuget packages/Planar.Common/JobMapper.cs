@@ -33,8 +33,6 @@ namespace Planar.Common
                 foreach (var prop in allProperties)
                 {
                     if (prop.Name.StartsWith(Consts.ConstPrefix)) { continue; }
-                    var ignoreAttribute = prop.GetCustomAttribute<IgnoreDataMapAttribute>();
-                    if (ignoreAttribute != null) { continue; }
 
                     var jobAttribute = prop.GetCustomAttribute<JobDataAttribute>();
                     if (jobAttribute != null)
@@ -56,7 +54,8 @@ namespace Planar.Common
                         }
                     }
 
-                    if (jobAttribute == null && triggerAttribute == null)
+                    var mergedAttribute = prop.GetCustomAttribute<MergedDataAttribute>();
+                    if (mergedAttribute != null)
                     {
                         var item = context.MergedJobDataMap.FirstOrDefault(i => string.Equals(i.Key, prop.Name, StringComparison.OrdinalIgnoreCase));
                         if (!string.IsNullOrWhiteSpace(item.Key))
@@ -85,9 +84,6 @@ namespace Planar.Common
 
             try
             {
-                var ignore = IsIgnoreProperty(prop, jobKey, data);
-                if (ignore) { return; }
-
                 var underlyingType = Nullable.GetUnderlyingType(prop.PropertyType);
                 var finalType = underlyingType ?? prop.PropertyType;
 
@@ -103,39 +99,6 @@ namespace Planar.Common
                     "Fail to map data key '{Key}' with value {Value} to property {Name} of job {JobGroup}.{JobName}",
                     data.Key, data.Value, prop.Name, jobKey.Group, jobKey.Name);
             }
-        }
-
-#if NETSTANDARD2_0
-
-        private bool IsIgnoreProperty(PropertyInfo property, IKey jobKey, KeyValuePair<string, string> data)
-#else
-        private bool IsIgnoreProperty(PropertyInfo property, IKey jobKey, KeyValuePair<string, string?> data)
-#endif
-
-        {
-            var attributes = property.GetCustomAttributes();
-            var ignore = attributes.Any(a => a.GetType().FullName == typeof(IgnoreDataMapAttribute).FullName);
-
-            if (!ignore) { return false; }
-
-            if (_logger == null)
-            {
-                Console.WriteLine($"Ignore map data key '{data.Key}' with value '{data.Value}' to property '{property.Name}' of job '{jobKey.Group}.{jobKey.Name}'");
-            }
-            else
-            {
-                if (_logger.IsEnabled(LogLevel.Debug))
-                {
-                    _logger.LogDebug("Ignore map data key '{DataKey}' with value '{DataValue}' to property {PropertyName} of job '{JobGroup}.{JobName}'",
-                        data.Key,
-                        data.Value,
-                        property.Name,
-                        jobKey.Group,
-                        jobKey.Name);
-                }
-            }
-
-            return true;
         }
     }
 }

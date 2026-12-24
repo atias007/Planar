@@ -15,18 +15,8 @@ internal static class JobSettingsLoader
     public static IDictionary<string, string?> LoadJobSettings(string? jobPath, Dictionary<string, string?> globalSettings, IEnumerable<string>? globalSettingsKeys)
     {
         // Load job global config
-        var final = FilterGlobalSettings(globalSettings, globalSettingsKeys);
-
-        // Merge settings yml file
-        if (string.IsNullOrEmpty(jobPath)) { return final; }
-        var di = new DirectoryInfo(jobPath);
-        if (!di.Exists) { return final; }
-
-        var jobSettings = LoadJobSettingsFiles(jobPath);
-        final = final.Merge(jobSettings);
-
-        var result = new SortedDictionary<string, string?>(final);
-        return result;
+        var filteredSettings = FilterGlobalSettings(globalSettings, globalSettingsKeys);
+        return filteredSettings;
     }
 
     private static Dictionary<string, string?> FilterGlobalSettings(Dictionary<string, string?> globalSettings, IEnumerable<string>? globalSettingsKeys)

@@ -72,7 +72,7 @@ namespace Planar.Job
             }
         }
 
-        private async Task SafePutJobDataMap(DataAttribute attribute, PropertyInfo prop, object instance)
+        private async Task SafePutJobDataMap(MergedDataAttribute attribute, PropertyInfo prop, object instance)
         {
 #if NETSTANDARD2_0
             string value = null;
@@ -106,7 +106,7 @@ namespace Planar.Job
             }
         }
 
-        private async Task SafePutTiggerDataMap(DataAttribute attribute, PropertyInfo prop, object instance)
+        private async Task SafePutTiggerDataMap(MergedDataAttribute attribute, PropertyInfo prop, object instance)
         {
 #if NETSTANDARD2_0
             string value = null;

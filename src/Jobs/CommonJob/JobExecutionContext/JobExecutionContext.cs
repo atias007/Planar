@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 
 namespace Planar.Job
@@ -25,5 +26,30 @@ namespace Planar.Job
         public IJobDetail JobDetails { get; set; } = new JobDetail();
         public ITriggerDetail TriggerDetails { get; set; } = new TriggerDetail();
         public string Environment { get; set; } = string.Empty;
+
+        internal void FillMergedJobDataMap()
+        {
+            var merged = MergeDictionaries(JobDetails.JobDataMap, TriggerDetails.TriggerDataMap);
+            MergedJobDataMap = new DataMap(merged);
+        }
+
+        private static SortedDictionary<string, string> MergeDictionaries(
+            IReadOnlyDictionary<string, string> dicA,
+            IReadOnlyDictionary<string, string> dicB)
+        {
+            if (dicA == null) throw new ArgumentNullException(nameof(dicA));
+            if (dicB == null) throw new ArgumentNullException(nameof(dicB));
+
+            var result = new SortedDictionary<string, string>(
+                dicA.ToDictionary(kvp => kvp.Key, kvp => kvp.Value),
+                StringComparer.Ordinal);
+
+            foreach (var kvp in dicB)
+            {
+                result[kvp.Key] = kvp.Value; // adds a new key, or overwrites the value from dicA
+            }
+
+            return result;
+        }
     }
 }
