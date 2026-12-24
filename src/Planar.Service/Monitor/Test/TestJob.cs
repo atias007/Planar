@@ -21,7 +21,7 @@ namespace Planar.Service.Monitor.Test
 
         public string Description => "This is test job";
 
-        public Type JobType => typeof(TestJob);
+        public Quartz.JobType JobType => typeof(TestJob);
 
         public JobDataMap JobDataMap { get; set; }
 
@@ -32,8 +32,6 @@ namespace Planar.Service.Monitor.Test
         public bool ConcurrentExecutionDisallowed => false;
 
         public bool RequestsRecovery => false;
-
-        JobType IJobDetail.JobType => JobType;
 
         public IJobDetail Clone()
         {

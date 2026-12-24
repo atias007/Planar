@@ -54,7 +54,7 @@ internal class CircuitBreakerJobListener(IServiceScopeFactory serviceScopeFactor
                 if (cb.FailCounter >= cb.FailureThreshold)
                 {
                     await QueueResumeJob(context, cb);
-                    await PauseJob(context);
+                    await PauseJob(context, cancellationToken);
                     var info = new Dictionary<string, object?>
                     {
                         { "failure threshold", cb.FailureThreshold },
@@ -94,10 +94,10 @@ internal class CircuitBreakerJobListener(IServiceScopeFactory serviceScopeFactor
         context.JobDetail.JobDataMap[Consts.CircuitBreaker] = cbText;
     }
 
-    private static async Task PauseJob(IJobExecutionContext context)
+    private static async Task PauseJob(IJobExecutionContext context, CancellationToken cancellationToken)
     {
         var jobKey = context.JobDetail.Key;
-        await context.Scheduler.PauseJob(jobKey, context.CancellationToken);
+        await context.Scheduler.PauseJob(jobKey, cancellationToken);
     }
 
     private void AuditJobSafe(JobKey jobKey, string description, object? additionalInfo = null)

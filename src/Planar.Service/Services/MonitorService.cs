@@ -726,7 +726,7 @@ internal partial class MonitorService(IServiceProvider serviceProvider, IService
         using var scope = serviceScopeFactory.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<PlanarContext>();
         dbContext.MonitorAlerts.AddRange(items);
-        await dbContext.SaveChangesAsync(context.CancellationToken);
+        await dbContext.SaveChangesAsync(CancellationToken.None);
     }
 
     private async Task SaveMonitorAlert(MonitorAction action, MonitorSystemDetails? details, Exception? exception = null)

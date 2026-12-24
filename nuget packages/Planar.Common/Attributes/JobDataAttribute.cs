@@ -3,7 +3,8 @@
 namespace Planar.Job.Attributes
 {
     [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
-    public class JobDataAttribute : MergedDataAttribute
+    public class JobDataAttribute : Attribute, IDataAttribute
     {
+        public bool ReadOnly { get; set; }
     }
 }

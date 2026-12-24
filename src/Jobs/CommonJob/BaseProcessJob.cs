@@ -167,9 +167,9 @@ public abstract class BaseProcessJob<TProperties> : BaseCommonJob<TProperties>
         Kill("request for cancel process");
     }
 
-    protected void OnTimeout(IJobExecutionContext context)
+    protected void OnTimeout(IJobExecutionContext context, CancellationToken cancellationToken)
     {
-        SafeScan(MonitorEvents.ExecutionTimeout, context);
+        SafeScan(MonitorEvents.ExecutionTimeout, context, cancellationToken);
         Kill("timeout expire");
     }
 

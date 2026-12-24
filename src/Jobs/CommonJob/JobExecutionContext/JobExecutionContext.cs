@@ -33,6 +33,8 @@ namespace Planar.Job
             MergedJobDataMap = new DataMap(merged);
         }
 
+#if NETSTANDARD2_0
+
         private static SortedDictionary<string, string> MergeDictionaries(
             IReadOnlyDictionary<string, string> dicA,
             IReadOnlyDictionary<string, string> dicB)
@@ -51,5 +53,26 @@ namespace Planar.Job
 
             return result;
         }
+
+#else
+        private static SortedDictionary<string, string?> MergeDictionaries(
+            IReadOnlyDictionary<string, string?> dicA,
+            IReadOnlyDictionary<string, string?> dicB)
+        {
+            if (dicA == null) throw new ArgumentNullException(nameof(dicA));
+            if (dicB == null) throw new ArgumentNullException(nameof(dicB));
+
+            var result = new SortedDictionary<string, string?>(
+                dicA.ToDictionary(kvp => kvp.Key, kvp => kvp.Value),
+                StringComparer.Ordinal);
+
+            foreach (var kvp in dicB)
+            {
+                result[kvp.Key] = kvp.Value; // adds a new key, or overwrites the value from dicA
+            }
+
+            return result;
+        }
+#endif
     }
 }

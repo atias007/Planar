@@ -46,19 +46,6 @@ namespace Planar.Job
 
         private async Task SafePutData(PropertyInfo prop, object instance)
         {
-            var ignoreAttribute = prop.GetCustomAttribute<IgnoreDataMapAttribute>();
-
-            if (ignoreAttribute != null)
-            {
-                if (_logger?.IsEnabled(LogLevel.Information) ?? false)
-                {
-                    _logger.LogInformation("ATTENTION: mapping property {PropertyName} is skipped due to 'IgnoreDataMap' attribute",
-                        prop.Name);
-                }
-
-                return;
-            }
-
             var jobAttribute = prop.GetCustomAttribute<JobDataAttribute>();
             if (jobAttribute != null)
             {
@@ -72,7 +59,7 @@ namespace Planar.Job
             }
         }
 
-        private async Task SafePutJobDataMap(MergedDataAttribute attribute, PropertyInfo prop, object instance)
+        private async Task SafePutJobDataMap(IDataAttribute attribute, PropertyInfo prop, object instance)
         {
 #if NETSTANDARD2_0
             string value = null;
@@ -106,7 +93,7 @@ namespace Planar.Job
             }
         }
 
-        private async Task SafePutTiggerDataMap(MergedDataAttribute attribute, PropertyInfo prop, object instance)
+        private async Task SafePutTiggerDataMap(IDataAttribute attribute, PropertyInfo prop, object instance)
         {
 #if NETSTANDARD2_0
             string value = null;

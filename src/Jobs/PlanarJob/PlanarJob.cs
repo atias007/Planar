@@ -63,15 +63,15 @@ public abstract class PlanarJob(
 
         if (Properties.Process != null)
         {
-            await SafeExecuteProcess(context);
+            await SafeExecuteProcess(context, ExecutionCancellationToken);
         }
         else if (Properties.RabbitMq != null)
         {
-            await SafeExecuteRabbitMq(context);
+            await SafeExecuteRabbitMq(context, ExecutionCancellationToken);
         }
         else if (Properties.Http != null)
         {
-            await SafeExecuteHttp(context);
+            await SafeExecuteHttp(context, ExecutionCancellationToken);
         }
         else
         {
@@ -80,15 +80,15 @@ public abstract class PlanarJob(
         }
     }
 
-    private async Task SafeExecuteHttp(IJobExecutionContext context)
+    private async Task SafeExecuteHttp(IJobExecutionContext context, CancellationToken cancellationToken)
     {
         try
         {
             ValidateHttpJob();
             SafeLogInvokeJobDetails(context);
-            context.CancellationToken.Register(async () => await OnHttpCancel(context));
-            _ = SafeStartMonitorDuration(context);
-            await InvokeHttpJob(context);
+            cancellationToken.Register(async () => await OnHttpCancel(context, cancellationToken));
+            _ = SafeStartMonitorDuration(context, ExecutionCancellationToken);
+            await InvokeHttpJob(context, ExecutionCancellationToken);
             StopMonitorDuration();
             ValidateHealthCheck();
             CheckJobError();
@@ -104,14 +104,14 @@ public abstract class PlanarJob(
         }
     }
 
-    private async Task SafeExecuteRabbitMq(IJobExecutionContext context)
+    private async Task SafeExecuteRabbitMq(IJobExecutionContext context, CancellationToken cancellationToken)
     {
         try
         {
             ValidateRabbitMqJob();
             SafeLogInvokeJobDetails(context);
-            context.CancellationToken.Register(async () => await OnRabbitMqCancel(context));
-            _ = SafeStartMonitorDuration(context);
+            cancellationToken.Register(async () => await OnRabbitMqCancel(context));
+            _ = SafeStartMonitorDuration(context, cancellationToken);
             await InvokeRabbitMqJob(context);
             StopMonitorDuration();
             ValidateHealthCheck();
@@ -128,22 +128,22 @@ public abstract class PlanarJob(
         }
     }
 
-    private async Task SafeExecuteProcess(IJobExecutionContext context)
+    private async Task SafeExecuteProcess(IJobExecutionContext context, CancellationToken cancellationToken)
     {
         try
         {
             ValidateProcessJob();
             ValidateExeFile();
             SafeLogInvokeJobDetails(context);
-            context.CancellationToken.Register(OnProcessCancel);
+            cancellationToken.Register(OnProcessCancel);
             var timeout = TriggerHelper.GetTimeoutWithDefault(context.Trigger);
             var startInfo = await GetProcessStartInfo();
-            _ = SafeStartMonitorDuration(context);
+            _ = SafeStartMonitorDuration(context, ExecutionCancellationToken);
             var success = StartProcess(startInfo, timeout);
             StopMonitorDuration();
             if (!success)
             {
-                OnTimeout(context);
+                OnTimeout(context, ExecutionCancellationToken);
             }
 
             ValidateExitCode();
@@ -165,7 +165,7 @@ public abstract class PlanarJob(
         }
     }
 
-    private async Task OnHttpCancel(IJobExecutionContext context)
+    private async Task OnHttpCancel(IJobExecutionContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(Properties.Http);
         ArgumentException.ThrowIfNullOrWhiteSpace(Properties.Http.BaseUrl);
@@ -185,7 +185,7 @@ public abstract class PlanarJob(
 
         for (int i = 0; i < 20; i++)
         {
-            var response = await httpClient.SendAsync(request, context.CancellationToken);
+            var response = await httpClient.SendAsync(request, cancellationToken);
             if (response.StatusCode == HttpStatusCode.NotFound) { continue; }
             response.EnsureSuccessStatusCode();
         }
@@ -207,7 +207,7 @@ public abstract class PlanarJob(
             copies: 20);
     }
 
-    private async Task InvokeHttpJob(IJobExecutionContext context)
+    private async Task InvokeHttpJob(IJobExecutionContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(Properties.Http);
         ArgumentException.ThrowIfNullOrWhiteSpace(Properties.Http.BaseUrl);
@@ -241,7 +241,7 @@ public abstract class PlanarJob(
             }
         };
 
-        var response = await httpClient.SendAsync(request, context.CancellationToken);
+        var response = await httpClient.SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
 
         _healthCheckResetEvent = new AutoResetEvent(false);
@@ -253,7 +253,7 @@ public abstract class PlanarJob(
         success = _invokeResetEvent.WaitOne(timeout);
         if (!success)
         {
-            await OnHttpCancel(context);
+            await OnHttpCancel(context, cancellationToken);
             MessageBroker.AppendLog(LogLevel.Error, $"http job invoke timeout expire. timeout was {timeout:hh\\:mm\\:ss}");
         }
     }
@@ -696,7 +696,7 @@ public abstract class PlanarJob(
         };
     }
 
-    protected void SafeScan(MonitorCustomEventInfo customEventInfo, IJobExecutionContext context)
+    protected void SafeScan(MonitorCustomEventInfo customEventInfo, IJobExecutionContext context, CancellationToken cancellationToken)
     {
         try
         {
@@ -708,7 +708,7 @@ public abstract class PlanarJob(
             }
 
             var exception = new PlanarJobCustomMonitorException(customEventInfo.Message ?? "[no message]");
-            MonitorUtil.Scan(@event, context, exception, cancellationToken: context.CancellationToken);
+            MonitorUtil.Scan(@event, context, exception, cancellationToken: cancellationToken);
         }
         catch (Exception ex)
         {
@@ -782,7 +782,7 @@ public abstract class PlanarJob(
 
             case MessageBrokerChannels.UpdateProgress:
                 var progress = GetCloudEventByteValue(e.CloudEvent);
-                MessageBroker.UpdateProgress(progress);
+                MessageBroker.UpdateProgress(progress, ExecutionCancellationToken);
                 break;
 
             case MessageBrokerChannels.ReportException:
@@ -806,7 +806,7 @@ public abstract class PlanarJob(
 
             case MessageBrokerChannels.MonitorCustomEvent:
                 var monitorValue = GetCloudEventEntityValue<MonitorCustomEventInfo>(e.CloudEvent);
-                SafeScan(monitorValue, MessageBroker.Context);
+                SafeScan(monitorValue, MessageBroker.Context, ExecutionCancellationToken);
                 break;
 
             case MessageBrokerChannels.InvokeJob:

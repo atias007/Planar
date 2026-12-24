@@ -25,16 +25,16 @@ public abstract class ProcessJob(
             await Initialize(context, cancellationToken);
 
             ValidateProcessJob();
-            context.CancellationToken.Register(OnProcessCancel);
+            cancellationToken.Register(OnProcessCancel);
 
             var timeout = TriggerHelper.GetTimeoutWithDefault(context.Trigger);
             var startInfo = await GetProcessStartInfo();
-            _ = SafeStartMonitorDuration(context);
+            _ = SafeStartMonitorDuration(context, ExecutionCancellationToken);
             var success = StartProcess(startInfo, timeout);
             StopMonitorDuration();
             if (!success)
             {
-                OnTimeout(context);
+                OnTimeout(context, ExecutionCancellationToken);
             }
 
             ExtractOutputData();
