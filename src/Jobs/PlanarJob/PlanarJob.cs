@@ -533,7 +533,7 @@ public abstract class PlanarJob(
     {
         try
         {
-            if (_isHealthCheck) { return; }
+            if (HasHealthCheckSignal()) { return; }
 
             if (FinalOutputText.Length > 0)
             {
@@ -831,9 +831,23 @@ public abstract class PlanarJob(
 
     private void SetHealthCheckSignal()
     {
+        if (!_isHealthCheck)
+        {
+            var metadata = JobExecutionMetadata.GetInstance(MessageBroker.Context);
+            metadata.SetHealthCheck();
+        }
+
         _isHealthCheck = true;
         _healthCheckResetEvent?.Set();
         SafeUnsubscribeOutput();
+    }
+
+    private bool HasHealthCheckSignal()
+    {
+        if (_isHealthCheck) { return true; }
+
+        var metadata = JobExecutionMetadata.GetInstance(MessageBroker.Context);
+        return metadata.HealthCheck;
     }
 
     private async Task RunInvokeJob(InvokeJobModel invokeJob)
