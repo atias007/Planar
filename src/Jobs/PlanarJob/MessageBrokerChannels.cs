@@ -21,5 +21,6 @@
         QueueInvokeJob,
         FinishInvokeJob,
         AgentHealthCheck,
+        UpdateProgressWithEffectedRows,
     }
 }

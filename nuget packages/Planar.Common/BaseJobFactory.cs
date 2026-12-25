@@ -189,19 +189,13 @@ namespace Planar.Job
             try
             {
                 _effectedRows = (_effectedRows ?? 0) + value;
-                if (
-                    (_counter > 1_000 && _counter <= 100_000 && _counter % 100 == 0) ||
-                    (_counter > 100_000 && _counter <= 1_000_000 && _counter % 1_000 == 0))
-                {
-                    await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.IncreaseEffectedRows, value);
-                }
             }
             finally
             {
                 _semaphoreSlim.Release();
             }
 
-            Interlocked.Increment(ref _counter);
+            await SetEffectedRowsAsync(_effectedRows ?? 0);
         }
 
         public async Task SetEffectedRowsAsync(int value)
@@ -214,7 +208,10 @@ namespace Planar.Job
                 _effectedRows = value;
                 if (
                     (_counter > 1_000 && _counter <= 100_000 && _counter % 100 == 0) ||
-                    (_counter > 100_000 && _counter <= 1_000_000 && _counter % 1_000 == 0))
+                    (_counter > 100_000 && _counter <= 1_000_000 && _counter % 1_000 == 0) ||
+                    (_counter > 1_000_000 && _counter <= 100_000_000 && _counter % 100_000 == 0) ||
+                    (_counter > 100_000_000 && _counter % 1_000_000 == 0)
+                    )
                 {
                     await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.SetEffectedRows, value);
                 }
@@ -310,8 +307,16 @@ namespace Planar.Job
         public async Task UpdateProgressAsync(byte value)
         {
             if (_progress == value) { return; }
-            _progress = value;
-            await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.UpdateProgress, value);
+            await _semaphoreSlim.WaitAsync(_jobCancelToken);
+            try
+            {
+                _progress = value;
+                await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.UpdateProgress, value);
+            }
+            finally
+            {
+                _semaphoreSlim.Release();
+            }
         }
 
         public async Task UpdateProgressAsync(long current, long total)

@@ -1,4 +1,5 @@
 ﻿using CommonJob;
+using System;
 using System.Collections.Generic;
 using YamlDotNet.Serialization;
 
@@ -23,6 +24,9 @@ public class PlanarJobProperties : IFileJobProperties, IPlanarJobProperties
 
     [YamlMember(Alias = "encrypt payload", Order = 5)]
     public bool EncryptPayload { get; set; }
+
+    [YamlMember(Alias = "job library version", Order = 6)]
+    public Version? JobLibraryVersion { get; set; }
 
     [YamlIgnore]
     public string Filename => Process?.Filename ?? string.Empty;
