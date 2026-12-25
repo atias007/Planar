@@ -143,7 +143,9 @@ public sealed class MqttBrokerService(ILogger<MqttBrokerService> logger, Periodi
         {
             var cloudEvent = arg.ApplicationMessage.ToCloudEvent(_formatter);
             //// **** IMPORTANT: keep await to Task.Run to preserve the log order ***** ////
-            await Task.Run(() => OnInterceptingPublishAsync(cloudEvent, arg), arg.CancellationToken);
+#pragma warning disable S8949 // The overload accepting a 'CancellationToken' should be used
+            await Task.Run(() => OnInterceptingPublishAsync(cloudEvent, arg));
+#pragma warning restore S8949 // The overload accepting a 'CancellationToken' should be used
         }
         catch (Exception ex)
         {

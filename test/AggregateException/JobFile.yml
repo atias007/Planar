@@ -1,14 +1,17 @@
-﻿job type: PlanarJob
+﻿kind: Job
+version: 1.0.0
+job type: PlanarJob
 name: AggregateException
 group: Infrastructure
 description: Test Aggregate Exception
 durable: true
 concurrent: false
-job data:
-  LastId: 1
 properties:
-  filename: AggregateException.exe
+  invoke method: process
+  encrypt payload: false
+  process:
+    filename: AggregateException\AggregateException.exe
 simple triggers:
   - name: every_1_hour
     interval: 01:00:00
-    misfire behaviour: FireNow
+    misfire behavior: FireNow
