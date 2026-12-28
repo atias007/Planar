@@ -671,9 +671,10 @@ namespace Planar.Job
 
                 _baseJobFactory = new BaseJobFactory(ctx, _jobCancelToken);
 
-                FilterJobData(ctx.MergedJobDataMap);
                 FilterJobData(ctx.JobDetails.JobDataMap);
                 FilterJobData(ctx.TriggerDetails.TriggerDataMap);
+
+                ctx.FillMergedJobDataMap();
 
                 // Debug mode need to manually read settings file/s
                 if (PlanarJobCommon.Mode == RunningMode.Debug)

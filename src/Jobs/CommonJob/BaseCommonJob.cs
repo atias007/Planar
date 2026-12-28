@@ -107,11 +107,11 @@ public abstract class BaseCommonJob(JobMonitorUtil jobMonitorUtil, IJobHistoryPe
         FinishStatus = JobFinishStatus.Success;
     }
 
-    protected void SafeScan(MonitorEvents @event, IJobExecutionContext context)
+    protected void SafeScan(MonitorEvents @event, IJobExecutionContext context, CancellationToken cancellationToken)
     {
         try
         {
-            MonitorUtil.Scan(@event, context, cancellationToken: context.CancellationToken);
+            MonitorUtil.Scan(@event, context, cancellationToken: cancellationToken);
         }
         catch (Exception ex)
         {
@@ -120,11 +120,11 @@ public abstract class BaseCommonJob(JobMonitorUtil jobMonitorUtil, IJobHistoryPe
         }
     }
 
-    protected Task SafeStartMonitorDuration(IJobExecutionContext context)
+    protected Task SafeStartMonitorDuration(IJobExecutionContext context, CancellationToken cancellationToken)
     {
         try
         {
-            return StartMonitorDuration(context);
+            return StartMonitorDuration(context, cancellationToken);
         }
         catch (Exception ex)
         {
@@ -133,7 +133,7 @@ public abstract class BaseCommonJob(JobMonitorUtil jobMonitorUtil, IJobHistoryPe
         }
     }
 
-    protected async Task StartMonitorDuration(IJobExecutionContext context)
+    protected async Task StartMonitorDuration(IJobExecutionContext context, CancellationToken cancellationToken)
     {
         const int maxMonitor = 10;
         var minutes = await jobMonitorUtil.MonitorDurationCache.GetMonitorMinutes(context);
@@ -157,13 +157,13 @@ public abstract class BaseCommonJob(JobMonitorUtil jobMonitorUtil, IJobHistoryPe
                 {
                     await Task.Delay(min * 60_000, _durationTokenSource.Token);
                     if (_durationTokenSource?.IsCancellationRequested ?? true) { return; }
-                    SafeScan(MonitorEvents.ExecutionDurationGreaterThanxMinutes, context);
+                    SafeScan(MonitorEvents.ExecutionDurationGreaterThanxMinutes, context, cancellationToken);
                 }
                 catch (TaskCanceledException)
                 {
                     // *** DO NOTHING ***
                 }
-            }, context.CancellationToken);
+            }, cancellationToken);
         }
     }
 
@@ -174,22 +174,22 @@ public abstract class BaseCommonJob(JobMonitorUtil jobMonitorUtil, IJobHistoryPe
         _durationTokenSource = null;
     }
 
-    protected async Task WaitForJobTask(IJobExecutionContext context, Task task)
+    protected async Task WaitForJobTask(IJobExecutionContext context, Task task, CancellationToken cancellationToken)
     {
         try
         {
             await task.WaitAsync(_executionTokenSource?.Token ?? default);
-            context.CancellationToken.ThrowIfCancellationRequested();
+            cancellationToken.ThrowIfCancellationRequested();
         }
         catch (TaskCanceledException)
         {
-            if (context.CancellationToken.IsCancellationRequested)
+            if (cancellationToken.IsCancellationRequested)
             {
                 MessageBroker.AppendLog(LogLevel.Error, $"job canceled");
             }
             else
             {
-                SafeScan(MonitorEvents.ExecutionTimeout, context);
+                SafeScan(MonitorEvents.ExecutionTimeout, context, cancellationToken);
                 var timeout = TriggerHelper.GetTimeoutWithDefault(context.Trigger);
                 MessageBroker.AppendLog(LogLevel.Error, $"timeout occur, cancel the job running (timeout value: {FormatTimeSpan(timeout)})");
             }
@@ -347,7 +347,7 @@ where TProperties : class, IJobProperties, new()
         var broker = new JobLogBroker(context, Settings, MonitorUtil);
         SetMessageBroker(broker);
 
-        context.CancellationToken.Register(() =>
+        cancellationToken.Register(() =>
         {
             MessageBroker.AppendLog(LogLevel.Error, "job get a request for cancel running");
         });

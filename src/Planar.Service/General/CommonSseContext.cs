@@ -28,18 +28,18 @@ public class CommonSseContext
         _httpContext.Response.Headers.Append(key, value);
     }
 
-    public async Task WriteResponse(GetRunningJobsLogReply reply, CancellationToken cancellationToken)
-    {
-        var log = new LogEntity { Message = reply.Text };
-        await WriteResponse(log.ToString(), cancellationToken);
-    }
-
     public async Task Flush()
     {
         if (_httpContext != null)
         {
             await _httpContext.Response.Body.FlushAsync(_httpContext.RequestAborted);
         }
+    }
+
+    public async Task WriteResponse(GetRunningJobsLogReply reply, CancellationToken cancellationToken)
+    {
+        var log = new LogEntity { Message = reply.Text };
+        await WriteResponse(log.ToString(), cancellationToken);
     }
 
     public async Task WriteResponse(string logText, CancellationToken cancellationToken)

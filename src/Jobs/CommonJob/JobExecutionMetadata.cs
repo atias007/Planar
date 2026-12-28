@@ -6,13 +6,17 @@ namespace CommonJob;
 
 public class JobExecutionMetadata
 {
+    private static readonly Lock Locker = new();
+    private int _exceptionCount;
+    private bool _hasWarnings;
+    private bool _healthCheck;
     public int? EffectedRows { get; set; }
-    public byte? Progress { get; set; }
-    public bool HasWarnings { get; set; }
-
-    public int _exceptionCount;
-
     public int ExceptionCount => _exceptionCount;
+    public bool HasWarnings => _hasWarnings;
+    public bool HealthCheck => _healthCheck;
+    public bool IsRunningFail => !IsRunningSuccess;
+    public bool IsRunningSuccess => UnhandledException == null;
+    public byte? Progress { get; set; }
 
     public string ProgressText
     {
@@ -25,17 +29,7 @@ public class JobExecutionMetadata
         }
     }
 
-    private static readonly Lock Locker = new();
-
     public Exception? UnhandledException { get; set; }
-
-    public bool IsRunningFail => !IsRunningSuccess;
-    public bool IsRunningSuccess => UnhandledException == null;
-
-    public void IncrementExceptionCount()
-    {
-        Interlocked.Increment(ref _exceptionCount);
-    }
 
     public static JobExecutionMetadata GetInstance(IJobExecutionContext context)
     {
@@ -49,5 +43,20 @@ public class JobExecutionMetadata
 
             return result;
         }
+    }
+
+    public void IncrementExceptionCount()
+    {
+        Interlocked.Increment(ref _exceptionCount);
+    }
+
+    public void SetHasWarnings()
+    {
+        _hasWarnings = true;
+    }
+
+    public void SetHealthCheck()
+    {
+        _healthCheck = true;
     }
 }

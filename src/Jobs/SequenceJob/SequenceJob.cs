@@ -27,10 +27,10 @@ public abstract class SequenceJob(
         {
             await Initialize(context, cancellationToken);
             await ValidateSequenceJob(ExecutionCancellationToken);
-            _ = SafeStartMonitorDuration(context);
+            _ = SafeStartMonitorDuration(context, ExecutionCancellationToken);
             SequenceManager.RegisterSequence(context.FireInstanceId, this);
             var task = ExecuteSequence(context);
-            await WaitForJobTask(context, task);
+            await WaitForJobTask(context, task, ExecutionCancellationToken);
             StopMonitorDuration();
             HandleSuccess();
         }
@@ -198,7 +198,7 @@ public abstract class SequenceJob(
                 _resetEvent.SetStatus(StepStatus.Finish);
                 AddLog(_resetEvent);
                 MessageBroker.IncreaseEffectedRows(1);
-                MessageBroker.UpdateProgress(index + 1, totalSteps);
+                MessageBroker.UpdateProgress(index + 1, totalSteps, cancellationToken);
             }
         }
     }

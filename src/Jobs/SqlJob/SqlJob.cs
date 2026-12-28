@@ -30,9 +30,9 @@ public abstract class SqlJob(
             await Initialize(context, cancellationToken);
             var resources = await ValidateResources(Properties, resourceDal);
             ValidateSqlJob(resources);
-            _ = SafeStartMonitorDuration(context);
-            var task = ExecuteSql(context);
-            await WaitForJobTask(context, task);
+            _ = SafeStartMonitorDuration(context, ExecutionCancellationToken);
+            var task = ExecuteSql(context, ExecutionCancellationToken);
+            await WaitForJobTask(context, task, ExecutionCancellationToken);
             StopMonitorDuration();
         }
         catch (Exception ex)
@@ -64,7 +64,7 @@ public abstract class SqlJob(
 
 #pragma warning disable S3776 // Cognitive Complexity of methods should not be too high
 
-    private async Task ExecuteSql(IJobExecutionContext context)
+    private async Task ExecuteSql(IJobExecutionContext context, CancellationToken cancellationToken)
 #pragma warning restore S3776 // Cognitive Complexity of methods should not be too high
     {
         Properties.Steps ??= [];
@@ -89,11 +89,11 @@ public abstract class SqlJob(
             if (isSingleConnection)
             {
                 var connString = ValidateConnectionName(connections[0]);
-                singleConnection = await OpenSqlConnection(connections[0], connString, ExecutionCancellationToken);
+                singleConnection = await OpenSqlConnection(connections[0], connString, cancellationToken);
                 if (Properties.Transaction)
                 {
                     var isolation = Properties.TransactionIsolationLevel ?? IsolationLevel.Unspecified;
-                    transaction = await singleConnection.BeginTransactionAsync(isolation, ExecutionCancellationToken);
+                    transaction = await singleConnection.BeginTransactionAsync(isolation, cancellationToken);
                 }
             }
             else
@@ -105,11 +105,11 @@ public abstract class SqlJob(
                 }
             }
 
-            await ExecuteSqlInner(context, singleConnection, transaction, total);
+            await ExecuteSqlInner(context, singleConnection, transaction, total, cancellationToken);
 
             if (transaction != null)
             {
-                await transaction.CommitAsync(ExecutionCancellationToken);
+                await transaction.CommitAsync(cancellationToken);
                 MessageBroker.AppendLog(LogLevel.Information, "commit transaction");
             }
         }
@@ -117,7 +117,7 @@ public abstract class SqlJob(
         {
             if (transaction != null)
             {
-                await transaction.RollbackAsync(context.CancellationToken);
+                await transaction.RollbackAsync(cancellationToken);
                 MessageBroker.AppendLog(LogLevel.Warning, "rollback transaction due to error in one of the steps");
             }
             throw;
@@ -134,7 +134,8 @@ public abstract class SqlJob(
         IJobExecutionContext context,
         DbConnection? singleConnection,
         DbTransaction? transaction,
-        int total)
+        int total,
+        CancellationToken cancellationToken)
     {
         if (Properties.Steps == null) { Properties.Steps = []; }
 
@@ -142,13 +143,13 @@ public abstract class SqlJob(
 
         foreach (var step in Properties.Steps)
         {
-            await ExecuteSqlStep(context, step, singleConnection, transaction, ExecutionCancellationToken);
+            await ExecuteSqlStep(context, step, singleConnection, transaction, cancellationToken);
             counter++;
             var progress = Convert.ToByte(counter * 100.0 / total);
 
             try
             {
-                MessageBroker.UpdateProgress(progress);
+                MessageBroker.UpdateProgress(progress, cancellationToken);
             }
             catch (Exception ex)
             {

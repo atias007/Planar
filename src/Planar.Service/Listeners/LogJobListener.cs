@@ -113,7 +113,7 @@ public class LogJobListener(IServiceScopeFactory serviceScopeFactory, ILogger<Lo
                 Log = LogQueueFactory.Instance.GetLogText(context.FireInstanceId),
                 Status = (int)status,
                 StatusTitle = status.ToString(),
-                IsCanceled = context.CancellationToken.IsCancellationRequested,
+                IsCanceled = cancellationToken.IsCancellationRequested,
                 HasWarnings = hasWarnings
             };
 

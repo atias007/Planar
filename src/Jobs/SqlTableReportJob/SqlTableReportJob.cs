@@ -32,9 +32,9 @@ public abstract class SqlTableReportJob(
             await Initialize(context, cancellationToken);
             var resources = await ValidateResources(Properties, resourceDal);
             ValidateSqlTableReportJob(resources);
-            _ = SafeStartMonitorDuration(context);
-            var task = Generate(context);
-            await WaitForJobTask(context, task);
+            _ = SafeStartMonitorDuration(context, ExecutionCancellationToken);
+            var task = Generate(context, ExecutionCancellationToken);
+            await WaitForJobTask(context, task, ExecutionCancellationToken);
             StopMonitorDuration();
         }
         catch (Exception ex)
@@ -47,21 +47,21 @@ public abstract class SqlTableReportJob(
         }
     }
 
-    private async Task Generate(IJobExecutionContext context)
+    private async Task Generate(IJobExecutionContext context, CancellationToken cancellationToken)
     {
         var attendees = await GetUsers(Properties.Group);
 
         using var connection = new SqlConnection(Properties.ConnectionString);
         MessageBroker.AppendLog(LogLevel.Information, $"open sql connection with connection name: {Properties.ConnectionName}");
-        await connection.OpenAsync(ExecutionCancellationToken);
+        await connection.OpenAsync(cancellationToken);
 
-        var table = await ExecuteSql(context, Properties, connection);
+        var table = await ExecuteSql(context, Properties, connection, cancellationToken);
         var html = GenerateHtml(Properties, table);
         html = HtmlUtil.MinifyHtml(html);
-        await SendReport(html, attendees, ExecutionCancellationToken);
+        await SendReport(html, attendees, cancellationToken);
     }
 
-    private async Task<DataTable> ExecuteSql(IJobExecutionContext context, SqlTableReportJobProperties properties, DbConnection connection)
+    private async Task<DataTable> ExecuteSql(IJobExecutionContext context, SqlTableReportJobProperties properties, DbConnection connection, CancellationToken cancellationToken)
     {
         try
         {
@@ -80,7 +80,7 @@ public abstract class SqlTableReportJob(
 
             var stopwatch = new Stopwatch();
             stopwatch.Start();
-            using var reader = await cmd.ExecuteReaderAsync(ExecutionCancellationToken);
+            using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
             stopwatch.Stop();
 
             var elapsedTitle =

@@ -866,7 +866,7 @@ public partial class JobDomain
 
     private static async Task<JobProperty> GetAndValidateJobProperty(SetJobDynamicRequest request, IJobDetail job, string id, object? properties)
     {
-        var property = await GetJobProperty(request, job, id, properties);
+        var property = await ConvertToDbJobProperty(request, job, id, properties);
         ValidateJobProperty(property);
         return property;
     }
@@ -878,7 +878,7 @@ public partial class JobDomain
         await dataLayer.AddJobProperty(property);
     }
 
-    private static async Task<JobProperty> GetJobProperty(SetJobDynamicRequest request, IJobDetail job, string id, object? properties)
+    private static async Task<JobProperty> ConvertToDbJobProperty(SetJobDynamicRequest request, IJobDetail job, string id, object? properties)
     {
         var jobPropertiesYml = GetJopPropertiesYml(request);
         var jobGlobalConfigKeysYml = GetJobGlobalConfigKeysYml(request);

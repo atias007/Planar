@@ -2,7 +2,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Planar.Job;
-using Planar.Job.Attributes;
 
 namespace SomeJob
 {
@@ -16,7 +15,6 @@ namespace SomeJob
 
         public int SimpleInt { get; set; }
 
-        [IgnoreDataMap]
         public string? IgnoreData { get; set; }
 
         public override void Configure(IConfigurationBuilder configurationBuilder, IJobExecutionContext context)
