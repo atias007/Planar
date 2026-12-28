@@ -322,6 +322,16 @@ public class BaseJobBL<TDomain, TData>(IServiceProvider serviceProvider) : BaseL
         }
     }
 
+    protected async Task ValidateJobGroupNotPaused(JobKey jobKey)
+    {
+        var scheduler = await GetScheduler();
+        var groupPaused = await scheduler.IsJobGroupPaused(jobKey.Group);
+        if (groupPaused)
+        {
+            throw new RestValidationException("group", $"job group '{jobKey.Group}' is paused. resume the group before make this operation");
+        }
+    }
+
     protected async Task PauseTriggers(JobKey jobKey, IEnumerable<TriggerKey> triggers)
     {
         var scheduler = await GetScheduler();

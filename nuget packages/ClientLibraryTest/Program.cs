@@ -4,10 +4,13 @@ using Planar.Client.Entities;
 using System.IO;
 
 const string jobid1 = "Infrastructure.BankOfIsraelCurrency";
-var services = new ServiceCollection();
-services.AddPlanarClient(c => c.Host = "http://localhost:2306");
-var provider = services.BuildServiceProvider();
-var client = provider.GetRequiredService<IPlanarClient>();
+////var services = new ServiceCollection();
+////services.AddPlanarClient(c => c.Host = "http://localhost:2307");
+////var provider = services.BuildServiceProvider();
+////var client = provider.GetRequiredService<IPlanarClient>();
+
+var client = new PlanarClient();
+await client.ConnectAsync("http://localhost:2307");
 
 var monitors = await client.Monitor.ListAsync();
 Console.WriteLine(monitors);

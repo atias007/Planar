@@ -940,9 +940,11 @@ public partial class JobDomain(
 
     public async Task Invoke(InvokeJobRequest request)
     {
-        var jobKey = await JobKeyHelper.GetJobKey(request);
-        ValidateDataMap(request.Data, "invoke");
         await ValidateSchedulerRunning();
+
+        var jobKey = await JobKeyHelper.GetJobKey(request);
+        await ValidateJobGroupNotPaused(jobKey);
+        ValidateDataMap(request.Data, "invoke");
 
         request.Data ??= [];
         if (request.NowOverrideValue.HasValue)
@@ -1127,6 +1129,7 @@ public partial class JobDomain(
     {
         await ValidateSchedulerRunning();
         var jobKey = await InternalJobPrepareQueueInvoke(request);
+        await ValidateJobGroupNotPaused(jobKey);
         var response = await InternalJobQueueInvoke(request, jobKey);
         AuditJobSafe(jobKey, "job queue invoked", request);
         return response;
