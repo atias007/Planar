@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using MQTTnet;
 using Planar.Common;
 using Planar.Job.Attributes;
 using Planar.Job.Logger;
@@ -17,19 +18,6 @@ namespace Planar.Job
 {
     public abstract class BaseJob : IBaseJob
     {
-#if NETSTANDARD2_0
-        private BaseJobFactory _baseJobFactory = null;
-        private IConfiguration _configuration = null;
-        private ILogger _logger = null;
-        private IServiceProvider _provider = null;
-        private Timer _timeoutTimer;
-        private Version _version;
-        private AutoResetEvent _executeResetEvent;
-        private IHostedJobProperties _hostedProperties;
-        private CancellationTokenSource _timeoutCancelTokenSource;
-        private CancellationTokenSource _linkedCancelTokenSource;
-
-#else
         private BaseJobFactory _baseJobFactory = null!;
         private IConfiguration _configuration = null!;
         private ILogger _logger = null!;
@@ -40,7 +28,6 @@ namespace Planar.Job
         private IHostedJobProperties? _hostedProperties;
         private CancellationTokenSource? _timeoutCancelTokenSource;
         private CancellationTokenSource? _linkedCancelTokenSource;
-#endif
 
         private CancellationToken _jobCancelToken => _linkedCancelTokenSource?.Token ?? CancellationToken.None;
 
@@ -69,13 +56,7 @@ namespace Planar.Job
         protected IServiceProvider ServiceProvider => _provider;
         protected IConfiguration Configuration => _configuration;
 
-#if NETSTANDARD2_0
-
-        protected Version Version
-#else
-
         protected Version? Version
-#endif
         {
             get { return _version; }
             set
@@ -172,8 +153,8 @@ namespace Planar.Job
                 });
 
                 SafeHandle(() => _timeoutTimer?.Dispose());
-                if (PlanarJobCommon.Mode == RunningMode.Release) { SafeHandle(() => MqttClient.Connected -= MqttClient_Connected); }
-                if (PlanarJobCommon.Mode == RunningMode.Release && !_isHosted) { await SafeHandleAsync(() => MqttClient.StopAsync(_context.FireInstanceId)); }
+                if (PlanarJobCommon.Mode == RunningMode.Release) { SafeHandle(() => PlanarMqttClient.Instance.Client.ConnectedAsync -= MqttClient_Connected); }
+                // TODO: //// if (PlanarJobCommon.Mode == RunningMode.Release && !_isHosted) { await SafeHandleAsync(() => MqttClient.StopAsync(_context.FireInstanceId)); }
             }
         }
 
@@ -183,7 +164,7 @@ namespace Planar.Job
             {
                 if (PlanarJobCommon.Mode == RunningMode.Release)
                 {
-                    await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.SetEffectedRows, _baseJobFactory.EffectedRows);
+                    await PlanarMqttClient.Instance.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.SetEffectedRows, _baseJobFactory.EffectedRows);
                 }
             });
         }
@@ -265,13 +246,13 @@ namespace Planar.Job
 #endif
         {
             if (PlanarJobCommon.Mode != RunningMode.Release) { return; }
-            if (MqttClient.IsConnected) { return; }
+            if (PlanarMqttClient.Instance.IsConnected) { return; }
 
             var connectTimeout = TimeSpan.FromSeconds(4);
 
             try
             {
-                MqttClient.Connected += MqttClient_Connected;
+                PlanarMqttClient.Instance.Client.ConnectedAsync += MqttClient_Connected;
 
                 for (int i = 0; i < 5; i++)
                 {
@@ -280,7 +261,7 @@ namespace Planar.Job
             }
             catch
             {
-                MqttClient.Connected -= MqttClient_Connected;
+                PlanarMqttClient.Instance.Client.ConnectedAsync -= MqttClient_Connected;
                 throw;
             }
 
@@ -312,20 +293,20 @@ namespace Planar.Job
                 if (_hostedProperties == null)
                 {
                     const string local = "127.0.0.1";
-                    await MqttClient.StartAsync(local, _context.JobPort);
+                    await PlanarMqttClient.StartAsync(local, _context.JobPort, null);
                 }
                 else
                 {
-                    await MqttClient.StartAsync(_hostedProperties.PlanarHostname, _hostedProperties.PlanarPort);
+                    await PlanarMqttClient.StartAsync(_hostedProperties.PlanarHostname, _hostedProperties.PlanarPort, null);
                 }
 
                 if (!_executeResetEvent.WaitOne(connectTimeout)) { throw new PlanarJobException("MQTT connection timeout"); }
-                await MqttClient.PingAsync();
+                await PlanarMqttClient.Instance.Client.PingAsync(CancellationToken.None);
                 return true;
             }
             catch
             {
-                await MqttClient.StopAsync(_context.FireInstanceId);
+                // TODO: //// await PlanarMqttClient.Instance.Client.StopAsync(_context.FireInstanceId);
                 await Task.Delay(500, _jobCancelToken);
                 return false;
             }
@@ -337,7 +318,7 @@ namespace Planar.Job
 
             for (int i = 0; i < count; i++)
             {
-                await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.HealthCheck);
+                await PlanarMqttClient.Instance.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.HealthCheck);
                 await Task.Delay(50, _jobCancelToken);
             }
         }
@@ -348,10 +329,11 @@ namespace Planar.Job
 
 #else
 
-        private void MqttClient_Connected(object? sender, EventArgs e)
+        private Task MqttClient_Connected(MqttClientConnectedEventArgs args)
 #endif
         {
             _executeResetEvent?.Set();
+            return Task.CompletedTask;
         }
 
         private static void SafeHandle(Action action)
@@ -378,7 +360,7 @@ namespace Planar.Job
             }
         }
 
-        internal UnitTestResult ExecuteUnitTest(
+        internal async Task<UnitTestResult> ExecuteUnitTest(
             string json,
             Action<IConfigurationBuilder, IJobExecutionContext> configureAction,
             Action<IConfiguration, IServiceCollection, IJobExecutionContext> registerServicesAction)
@@ -391,7 +373,7 @@ namespace Planar.Job
 
             Logger = ServiceProvider.GetRequiredService<ILogger>();
             LogVersion();
-            ExecuteJob(_context, _jobCancelToken);
+            await ExecuteJob(_context, _jobCancelToken);
 
             var result = new UnitTestResult
             {
@@ -649,7 +631,7 @@ namespace Planar.Job
             }
         }
 
-        private readonly static JsonSerializerOptions _jsonSerializerOptions = new JsonSerializerOptions
+        private readonly static JsonSerializerOptions _jsonSerializerOptions = new()
         {
             Converters =
                     {
@@ -771,7 +753,7 @@ namespace Planar.Job
                 }
                 finally
                 {
-                    if (_configuration == null) { _configuration = new ConfigurationBuilder().Build(); }
+                    _configuration ??= new ConfigurationBuilder().Build();
                 }
             }
         }
@@ -780,6 +762,7 @@ namespace Planar.Job
 
         private JobConfigAttribute GetConfigAttribute()
 #else
+
         private JobConfigAttribute? GetConfigAttribute()
 #endif
         {
@@ -841,7 +824,7 @@ namespace Planar.Job
 
             try
             {
-                await MqttClient.StopAsync(_context.FireInstanceId);
+                // TODO: //// await MqttClient.StopAsync(_context.FireInstanceId);
                 _timeoutTimer?.Dispose();
             }
             catch

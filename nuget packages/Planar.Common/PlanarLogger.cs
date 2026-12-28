@@ -1,5 +1,6 @@
 ﻿using Microsoft.Extensions.Logging;
 using Planar.CLI.CliGeneral;
+using Planar.Common;
 using System;
 using System.Text;
 
@@ -21,7 +22,7 @@ namespace Planar.Job.Logger
         protected void Log(LogLevel logLevel, string message)
         {
             var entity = new LogEntity { Message = message, Level = logLevel };
-            MqttClient.PublishAsync(_fireInstanceId, MessageBrokerChannels.AppendLog, entity).Wait();
+            PlanarMqttClient.Instance.PublishAsync(_fireInstanceId, MessageBrokerChannels.AppendLog, entity).Wait();
             LogToConsole(entity.ToString());
         }
 
@@ -94,7 +95,9 @@ namespace Planar.Job.Logger
         public IDisposable BeginScope<TState>(TState state) => default;
 
 #else
+
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => default;
+
 #endif
 
         public bool IsEnabled(LogLevel logLevel) => true;
@@ -103,6 +106,7 @@ namespace Planar.Job.Logger
 
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception exception, Func<TState, Exception, string> formatter)
 #else
+
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
 #endif
         {
@@ -130,7 +134,9 @@ namespace Planar.Job.Logger
         public IDisposable BeginScope<TState>(TState state) => default;
 
 #else
+
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => default;
+
 #endif
 
         public bool IsEnabled(LogLevel logLevel) => true;
@@ -139,6 +145,7 @@ namespace Planar.Job.Logger
 
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception exception, Func<TState, Exception, string> formatter)
 #else
+
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
 #endif
         {

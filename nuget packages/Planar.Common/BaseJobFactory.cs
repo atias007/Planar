@@ -1,4 +1,6 @@
-﻿using PlanarJobInner;
+﻿using MQTTnet;
+using Planar.Common;
+using PlanarJobInner;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -89,7 +91,7 @@ namespace Planar.Job
             {
                 var message = new ExceptionDto(ex);
                 _exceptions.Add(ex);
-                await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.AddAggregateException, message);
+                await PublishAsync(MessageBrokerChannels.AddAggregateException, message);
 
                 if (_exceptions.Count >= maxItems)
                 {
@@ -132,46 +134,48 @@ namespace Planar.Job
 
         public async Task PutJobDataAsync(string key, object value)
 #else
+
         public async Task PutJobDataAsync(string key, object? value)
 #endif
         {
             var message = new { Key = key, Value = value };
-            await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.PutJobData, message);
+            await PublishAsync(MessageBrokerChannels.PutJobData, message);
         }
 
 #if NETSTANDARD2_0
 
         public async Task PutTriggerDataAsync(string key, object value)
 #else
+
         public async Task PutTriggerDataAsync(string key, object? value)
 #endif
         {
             var message = new { Key = key, Value = value };
-            await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.PutTriggerData, message);
+            await PublishAsync(MessageBrokerChannels.PutTriggerData, message);
         }
 
         public async Task RemoveJobDataAsync(string key)
         {
             var message = new { Key = key };
-            await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.RemoveJobData, message);
+            await PublishAsync(MessageBrokerChannels.RemoveJobData, message);
         }
 
         public async Task RemoveTriggerDataAsync(string key)
         {
             var message = new { Key = key };
-            await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.RemoveTriggerData, message);
+            await PublishAsync(MessageBrokerChannels.RemoveTriggerData, message);
         }
 
         public async Task ClearJobDataAsync()
         {
             var message = new { };
-            await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.ClearJobData, message);
+            await PublishAsync(MessageBrokerChannels.ClearJobData, message);
         }
 
         public async Task ClearTriggerDataAsync()
         {
             var message = new { };
-            await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.ClearTriggerData, message);
+            await PublishAsync(MessageBrokerChannels.ClearTriggerData, message);
         }
 
         #endregion Data
@@ -213,7 +217,7 @@ namespace Planar.Job
                     (_counter > 100_000_000 && _counter % 1_000_000 == 0)
                     )
                 {
-                    await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.SetEffectedRows, value);
+                    await PublishAsync(MessageBrokerChannels.SetEffectedRows, value);
                 }
             }
             finally
@@ -240,7 +244,7 @@ namespace Planar.Job
                 MostInnerMessage = innerEx.Message,
             };
 
-            await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.ReportExceptionV2, dto);
+            await PublishAsync(MessageBrokerChannels.ReportExceptionV2, dto);
         }
 
         private static Exception GetMostInnerException(Exception ex)
@@ -311,7 +315,7 @@ namespace Planar.Job
             try
             {
                 _progress = value;
-                await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.UpdateProgress, value);
+                await PublishAsync(MessageBrokerChannels.UpdateProgress, value);
             }
             finally
             {
@@ -345,7 +349,7 @@ namespace Planar.Job
             {
                 var number = ((int)customMonitorEvents) - 399;
                 var entity = new { Number = number, Message = message };
-                await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.MonitorCustomEvent, entity);
+                await PublishAsync(MessageBrokerChannels.MonitorCustomEvent, entity);
             }
             finally
             {
@@ -361,6 +365,7 @@ namespace Planar.Job
 
         public async Task InvokeJobAsync(string id, InvokeJobOptions options = null)
 #else
+
         public async Task InvokeJobAsync(string id, InvokeJobOptions? options = null)
 #endif
         {
@@ -369,7 +374,7 @@ namespace Planar.Job
             try
             {
                 var entity = new { Id = id, Options = options };
-                await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.InvokeJob, entity);
+                await PublishAsync(MessageBrokerChannels.InvokeJob, entity);
             }
             finally
             {
@@ -381,6 +386,7 @@ namespace Planar.Job
 
         public async Task QueueInvokeJobAsync(string id, DateTime dueDate, InvokeJobOptions options = null)
 #else
+
         public async Task QueueInvokeJobAsync(string id, DateTime dueDate, InvokeJobOptions? options = null)
 #endif
         {
@@ -389,7 +395,7 @@ namespace Planar.Job
             try
             {
                 var entity = new { Id = id, DueDate = dueDate, Options = options };
-                await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.QueueInvokeJob, entity);
+                await PublishAsync(MessageBrokerChannels.QueueInvokeJob, entity);
             }
             finally
             {
@@ -401,6 +407,7 @@ namespace Planar.Job
 
         private static void ValidateInvokeJobOptions(InvokeJobOptions options)
 #else
+
         private static void ValidateInvokeJobOptions(InvokeJobOptions? options)
 #endif
         {
@@ -417,5 +424,10 @@ namespace Planar.Job
         }
 
         #endregion InvokeJob
+
+        private async Task PublishAsync(MessageBrokerChannels channel, object? message)
+        {
+            await PlanarMqttClient.Instance.PublishAsync(_context.FireInstanceId, channel, message);
+        }
     }
 }

@@ -71,7 +71,7 @@ namespace Planar.Job
                 name = jobType.FullName;
             }
 
-            return name;
+            return name ?? string.Empty;
         }
 
         private static void Dispose()
@@ -336,9 +336,9 @@ namespace Planar.Job
         {
             try
             {
-                if (!MqttClient.IsConnected)
+                if (!PlanarMqttClient.Instance.IsConnected)
                 {
-                    await MqttClient.StartAsync(properties.PlanarHostname, properties.PlanarPort);
+                    await PlanarMqttClient.StartAsync(properties.PlanarHostname, properties.PlanarPort, null);
                     await Task.Delay(4_000, _mainCancellationTokenSource.Token);
                 }
 
@@ -357,10 +357,10 @@ namespace Planar.Job
         {
             try
             {
-                await MqttClient.PingAsync();
+                await PlanarMqttClient.Instance.Client.PingAsync(CancellationToken.None);
                 if (_mainCancellationTokenSource.Token.IsCancellationRequested) { return; }
 
-                if (MqttClient.IsConnected)
+                if (PlanarMqttClient.Instance.IsConnected)
                 {
                     logger.LogInformation("Success to ping Planar server ({Hostname}:{Port})", properties.PlanarHostname, properties.PlanarPort);
                     return;

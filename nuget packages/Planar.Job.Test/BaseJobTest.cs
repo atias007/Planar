@@ -38,6 +38,7 @@ namespace Planar.Job.Test
 
         private static MethodInfo ValidateAndGetExecutionMethod(Type type)
 #else
+
         private static MethodInfo ValidateAndGetExecutionMethod(Type? type)
 #endif
         {
@@ -65,7 +66,7 @@ namespace Planar.Job.Test
             return method;
         }
 
-        private IJobExecutionResult ExecuteJob<T>(IExecuteJobProperties properties)
+        private JobExecutionResult ExecuteJob<T>(IExecuteJobProperties properties)
             where T : BaseJob, new()
         {
             var jobType = typeof(T);
@@ -78,6 +79,7 @@ namespace Planar.Job.Test
 
             // Create Job Instance
             var instance = Activator.CreateInstance(jobType);
+            ArgumentNullException.ThrowIfNull(instance);
 
             // Map instance properties (from job Merged Data Map)
             var mapper = new JobMapper();
@@ -89,20 +91,16 @@ namespace Planar.Job.Test
 
             // Serialize Job Context
             var json = JsonSerializer.Serialize(context);
-#if NETSTANDARD2_0
-            Exception jobException = null;
-            object baseJob = null;
-#else
+
             Exception? jobException = null;
             object? baseJob = null;
-#endif
 
             // Execute Job
             try
             {
                 Action<IConfigurationBuilder, IJobExecutionContext> configureAction = Configure;
                 Action<IConfiguration, IServiceCollection, IJobExecutionContext> registerServicesAction = RegisterServices;
-                baseJob = method.Invoke(instance, new object[] { json, configureAction, registerServicesAction });
+                baseJob = method.Invoke(instance, [json, configureAction, registerServicesAction]);
             }
             catch (Exception ex)
             {
@@ -114,12 +112,7 @@ namespace Planar.Job.Test
             return log;
         }
 
-#if NETSTANDARD2_0
-
-        private static JobExecutionResult GetJobExecutionResult(MockJobExecutionContext context, object instance, Exception jobException, object baseJob)
-#else
         private static JobExecutionResult GetJobExecutionResult(MockJobExecutionContext context, object instance, Exception? jobException, object? baseJob)
-#endif
         {
             var duration = context.JobRunTime.TotalMilliseconds;
             var endDate = context.FireTimeUtc.DateTime.Add(context.JobRunTime);

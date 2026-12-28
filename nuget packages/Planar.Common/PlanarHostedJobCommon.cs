@@ -10,11 +10,12 @@ namespace Planar.Job
 {
     internal static partial class PlanarHostedJobCommon
     {
-        private static readonly ConcurrentDictionary<string, JobInstanceInfo> _jobInstances = new ConcurrentDictionary<string, JobInstanceInfo>();
+        private static readonly ConcurrentDictionary<string, JobInstanceInfo> _jobInstances = new();
 
-        internal static bool TryGetInstanceInfo(string fireInstanceId, out JobInstanceInfo info)
+        internal static bool TryGetInstanceInfo(string fireInstanceId, out JobInstanceInfo? info)
         {
-            return _jobInstances.TryGetValue(fireInstanceId, out info);
+            var result = _jobInstances.TryGetValue(fireInstanceId, out info);
+            return result;
         }
 
         internal static void SetupGracefulShutdown(ILogger logger)
@@ -117,7 +118,7 @@ namespace Planar.Job
         {
             for (int i = 0; i < 3; i++)
             {
-                try { await MqttClient.PublishAsync(fireInstanceId, MessageBrokerChannels.FinishInvokeJob); }
+                try { await PlanarMqttClient.Instance.PublishAsync(fireInstanceId, MessageBrokerChannels.FinishInvokeJob); }
                 catch
                 {
                     // *** DO NOTHING, just try best effort to publish the finish message, we will try 3 times with 50ms delay in between *** //
