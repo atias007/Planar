@@ -82,6 +82,7 @@ internal sealed partial class PlanarMqttClient : IAsyncDisposable
     private readonly object _lifecycleLock = new();
     private readonly ILogger? _logger;
     private readonly MqttConnectionOptions _options;
+    private readonly Task _publishLoop;
     private readonly BlockingCollection<OutboxMessage> _publishQueue = new();
 
     private readonly CancellationTokenSource _stopping = new();
@@ -102,7 +103,7 @@ internal sealed partial class PlanarMqttClient : IAsyncDisposable
 
         Client = new MqttClientFactory().CreateMqttClient();
         Client.DisconnectedAsync += OnDisconnectedAsync;
-        _ = HandlePublishQueue(_stopping.Token);
+        _publishLoop = HandlePublishQueue(_stopping.Token);
     }
 
     /// <summary>
@@ -152,6 +153,8 @@ internal sealed partial class PlanarMqttClient : IAsyncDisposable
 
     public void EnqueueMessage(string fireInstanceId, MessageBrokerChannels channel, MqttQualityOfServiceLevel qos, object? message)
     {
+        if (_publishQueue.IsAddingCompleted) { return; } // The client is stopping.
+
         const int addTimeout = 3_000;
         var bytes = SerializeMessage(fireInstanceId, channel, message);
         var outboxMessage = new OutboxMessage(fireInstanceId, qos, bytes);
@@ -310,6 +313,10 @@ internal sealed partial class PlanarMqttClient : IAsyncDisposable
             catch (OperationCanceledException)
             {
                 // Normal shutdown.
+            }
+            catch (InvalidOperationException)
+            {
+                return; // The queue is empty and no more messages will be added.
             }
             if (message is not null)
             {
@@ -536,20 +543,16 @@ internal sealed partial class PlanarMqttClient : IAsyncDisposable
 
     private async Task WaitUntilEmptyAsync(TimeSpan span)
     {
-        if (_publishQueue.Count == 0) { return; }
-        using var cts = new CancellationTokenSource(span);
-        while (_publishQueue.Count > 0)
-        {
-            try
-            {
-                await Task.Delay(200, cts.Token);
-            }
-            catch (TaskCanceledException)
-            {
-                // DO NOTHING: The queue may still have messages, but the application is shutting down anyway.
-            }
-        }
-
         _publishQueue.CompleteAdding();
+
+        try
+        {
+            // The task ends only after the last message was sent, while an empty queue may still have one in progress.
+            await _publishLoop.WaitAsync(span, CancellationToken.None);
+        }
+        catch
+        {
+            // DO NOTHING: The queue may still have messages, but the application is shutting down anyway.
+        }
     }
 }
