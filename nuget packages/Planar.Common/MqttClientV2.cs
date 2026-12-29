@@ -158,7 +158,15 @@ internal sealed partial class PlanarMqttClient : IAsyncDisposable
         const int addTimeout = 3_000;
         var bytes = SerializeMessage(fireInstanceId, channel, message);
         var outboxMessage = new OutboxMessage(fireInstanceId, qos, bytes);
-        _publishQueue.TryAdd(outboxMessage, addTimeout, _stopping.Token);
+
+        try
+        {
+            _publishQueue.TryAdd(outboxMessage, addTimeout, _stopping.Token);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or OperationCanceledException)
+        {
+            // The client stopped (InvalidOperationException includes ObjectDisposedException). Drop the message.
+        }
     }
 
     /// <summary>
