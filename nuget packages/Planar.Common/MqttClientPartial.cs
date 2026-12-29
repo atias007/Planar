@@ -10,7 +10,7 @@ internal sealed partial class PlanarMqttClient
 
     public static PlanarMqttClient Instance => _instance ?? throw new InvalidDataException("MqttClient instance is not initialized.");
 
-    public static async Task StartAsync(string? host, int port, ILogger? logger)
+    public static async Task Initialize(string? host, int port, ILogger? logger)
     {
         var options = new MqttConnectionOptions();
         if (port > 0)
@@ -25,4 +25,6 @@ internal sealed partial class PlanarMqttClient
 
         _instance = new PlanarMqttClient(options, logger);
     }
+
+    public static bool IsInitialized => _instance != null;
 }

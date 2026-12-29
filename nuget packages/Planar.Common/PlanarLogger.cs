@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.Logging;
+using MQTTnet.Protocol;
 using Planar.CLI.CliGeneral;
 using Planar.Common;
 using System;
@@ -22,7 +23,12 @@ namespace Planar.Job.Logger
         protected void Log(LogLevel logLevel, string message)
         {
             var entity = new LogEntity { Message = message, Level = logLevel };
-            PlanarMqttClient.Instance.PublishAsync(_fireInstanceId, MessageBrokerChannels.AppendLog, entity).Wait();
+            PlanarMqttClient.Instance.EnqueueMessage(
+                _fireInstanceId,
+                MessageBrokerChannels.AppendLog,
+                MqttQualityOfServiceLevel.ExactlyOnce,
+                entity);
+
             LogToConsole(entity.ToString());
         }
 

@@ -118,7 +118,10 @@ namespace Planar.Job
         {
             for (int i = 0; i < 3; i++)
             {
-                try { await PlanarMqttClient.Instance.PublishAsync(fireInstanceId, MessageBrokerChannels.FinishInvokeJob); }
+                try
+                {
+                    await PlanarMqttClient.Instance.PublishMessageAsync(fireInstanceId, MessageBrokerChannels.FinishInvokeJob, MQTTnet.Protocol.MqttQualityOfServiceLevel.AtLeastOnce);
+                }
                 catch
                 {
                     // *** DO NOTHING, just try best effort to publish the finish message, we will try 3 times with 50ms delay in between *** //

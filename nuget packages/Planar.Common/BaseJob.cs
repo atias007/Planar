@@ -2,6 +2,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MQTTnet;
+using MQTTnet.Protocol;
 using Planar.Common;
 using Planar.Job.Attributes;
 using Planar.Job.Logger;
@@ -16,7 +17,7 @@ using Timer = System.Timers.Timer;
 
 namespace Planar.Job
 {
-    public abstract class BaseJob : IBaseJob
+    public abstract partial class BaseJob : IBaseJob
     {
         private BaseJobFactory _baseJobFactory = null!;
         private IConfiguration _configuration = null!;
@@ -29,7 +30,7 @@ namespace Planar.Job
         private CancellationTokenSource? _timeoutCancelTokenSource;
         private CancellationTokenSource? _linkedCancelTokenSource;
 
-        private CancellationToken _jobCancelToken => _linkedCancelTokenSource?.Token ?? CancellationToken.None;
+        private CancellationToken JobCancelToken => _linkedCancelTokenSource?.Token ?? CancellationToken.None;
 
         private bool _isHosted = false;
         private JobExecutionContext _context = new JobExecutionContext();
@@ -164,7 +165,11 @@ namespace Planar.Job
             {
                 if (PlanarJobCommon.Mode == RunningMode.Release)
                 {
-                    await PlanarMqttClient.Instance.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.SetEffectedRows, _baseJobFactory.EffectedRows);
+                    await PlanarMqttClient.Instance.PublishMessageAsync(
+                        _context.FireInstanceId,
+                        MessageBrokerChannels.SetEffectedRows,
+                        MqttQualityOfServiceLevel.AtLeastOnce,
+                        _baseJobFactory.EffectedRows);
                 }
             });
         }
@@ -246,20 +251,29 @@ namespace Planar.Job
 #endif
         {
             if (PlanarJobCommon.Mode != RunningMode.Release) { return; }
-            if (PlanarMqttClient.Instance.IsConnected) { return; }
+            if (PlanarMqttClient.IsInitialized && PlanarMqttClient.Instance.IsConnected) { return; }
 
             var connectTimeout = TimeSpan.FromSeconds(4);
 
             try
             {
-                PlanarMqttClient.Instance.Client.ConnectedAsync += MqttClient_Connected;
+                await InitializeMqttClient(null);
+            }
+            catch (Exception ex)
+            {
+                throw new PlanarJobException("Fail to initialize message broker", ex);
+            }
 
+            PlanarMqttClient.Instance.Client.ConnectedAsync += MqttClient_Connected;
+
+            try
+            {
                 for (int i = 0; i < 5; i++)
                 {
                     if (await SafeStartMqttClient(connectTimeout)) { return; }
                 }
             }
-            catch
+            catch (Exception ex)
             {
                 PlanarMqttClient.Instance.Client.ConnectedAsync -= MqttClient_Connected;
                 throw;
@@ -283,23 +297,27 @@ namespace Planar.Job
             return _linkedCancelTokenSource.Token;
         }
 
+        private async Task InitializeMqttClient(ILogger? logger)
+        {
+            if (PlanarJobCommon.Mode != RunningMode.Release) { return; }
+            if (_hostedProperties == null)
+            {
+                await PlanarMqttClient.Initialize(null, _context.JobPort, logger);
+            }
+            else
+            {
+                await PlanarMqttClient.Initialize(_hostedProperties.PlanarHostname, _hostedProperties.PlanarPort, logger);
+            }
+        }
+
         private async Task<bool> SafeStartMqttClient(TimeSpan connectTimeout)
         {
-            if (PlanarJobCommon.Mode == RunningMode.Release) { return true; }
+            if (PlanarJobCommon.Mode != RunningMode.Release) { return true; }
 
             try
             {
                 _executeResetEvent = new AutoResetEvent(false);
-                if (_hostedProperties == null)
-                {
-                    const string local = "127.0.0.1";
-                    await PlanarMqttClient.StartAsync(local, _context.JobPort, null);
-                }
-                else
-                {
-                    await PlanarMqttClient.StartAsync(_hostedProperties.PlanarHostname, _hostedProperties.PlanarPort, null);
-                }
-
+                PlanarMqttClient.Instance.Start();
                 if (!_executeResetEvent.WaitOne(connectTimeout)) { throw new PlanarJobException("MQTT connection timeout"); }
                 await PlanarMqttClient.Instance.Client.PingAsync(CancellationToken.None);
                 return true;
@@ -307,7 +325,7 @@ namespace Planar.Job
             catch
             {
                 // TODO: //// await PlanarMqttClient.Instance.Client.StopAsync(_context.FireInstanceId);
-                await Task.Delay(500, _jobCancelToken);
+                await Task.Delay(500, JobCancelToken);
                 return false;
             }
         }
@@ -318,8 +336,11 @@ namespace Planar.Job
 
             for (int i = 0; i < count; i++)
             {
-                await PlanarMqttClient.Instance.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.HealthCheck);
-                await Task.Delay(50, _jobCancelToken);
+                await PlanarMqttClient.Instance.PublishMessageAsync(
+                    _context.FireInstanceId,
+                    MessageBrokerChannels.HealthCheck,
+                    MqttQualityOfServiceLevel.AtLeastOnce);
+                await Task.Delay(50, JobCancelToken);
             }
         }
 
@@ -373,7 +394,7 @@ namespace Planar.Job
 
             Logger = ServiceProvider.GetRequiredService<ILogger>();
             LogVersion();
-            await ExecuteJob(_context, _jobCancelToken);
+            await ExecuteJob(_context, JobCancelToken);
 
             var result = new UnitTestResult
             {
@@ -422,9 +443,9 @@ namespace Planar.Job
             }
         }
 
-        public async Task AddAggregateExceptionAsync(Exception ex, int maxItems = 25)
+        public void AddAggregateException(Exception ex, int maxItems = 25)
         {
-            await _baseJobFactory.AddAggregateExceptionAsync(ex, maxItems);
+            _baseJobFactory.AddAggregateException(ex, maxItems);
         }
 
         public void CheckAggregateException()
@@ -432,9 +453,9 @@ namespace Planar.Job
             _baseJobFactory.CheckAggregateException();
         }
 
-        public async Task RaiseCustomEventAsync(CustomMonitorEvents customMonitorEvents, string message)
+        public void RaiseCustomEvent(CustomMonitorEvents customMonitorEvents, string message)
         {
-            await _baseJobFactory.RaiseCustomEventAsync(customMonitorEvents, message);
+            _baseJobFactory.RaiseCustomEvent(customMonitorEvents, message);
         }
 
         public DateTime Now()
@@ -502,24 +523,24 @@ namespace Planar.Job
             await _baseJobFactory.PutTriggerDataAsync(key, value);
         }
 
-        public async Task UpdateProgressAsync(byte value)
+        public void UpdateProgress(byte value)
         {
-            await _baseJobFactory.UpdateProgressAsync(value);
+            _baseJobFactory.UpdateProgress(value);
         }
 
-        public async Task UpdateProgressAsync(long current, long total)
+        public void UpdateProgress(long current, long total)
         {
-            await _baseJobFactory.UpdateProgressAsync(current, total);
+            _baseJobFactory.UpdateProgress(current, total);
         }
 
-        public async Task IncreaseEffectedRowsAsync(int value = 1)
+        public void IncreaseEffectedRows(int value = 1)
         {
-            await _baseJobFactory.IncreaseEffectedRowsAsync(value);
+            _baseJobFactory.IncreaseEffectedRows(value);
         }
 
-        public async Task SetEffectedRowsAsync(int value)
+        public void SetEffectedRows(int value)
         {
-            await _baseJobFactory.SetEffectedRowsAsync(value);
+            _baseJobFactory.SetEffectedRows(value);
         }
 
 #if NETSTANDARD2_0
@@ -541,14 +562,14 @@ namespace Planar.Job
         public Task QueueInvokeJobAsync(string id, DateTime dueDate, InvokeJobOptions options = null)
 #else
 
-        public Task QueueInvokeJobAsync(string id, DateTime dueDate, InvokeJobOptions? options = null)
+        public void QueueInvokeJob(string id, DateTime dueDate, InvokeJobOptions? options = null)
 #endif
         {
             ValidateFutureDate(dueDate, nameof(dueDate));
             ValidateJobId(id);
             ValidateInvokeOptions(options);
 
-            return _baseJobFactory.QueueInvokeJobAsync(id, dueDate, options);
+            _baseJobFactory.QueueInvokeJob(id, dueDate, options);
         }
 
         private static void FilterJobData(IDataMap dictionary)
@@ -627,7 +648,7 @@ namespace Planar.Job
             }
             else if (PlanarJobCommon.Mode == RunningMode.Release)
             {
-                await _baseJobFactory.ReportException(ex);
+                _baseJobFactory.ReportException(ex);
             }
         }
 
@@ -651,7 +672,7 @@ namespace Planar.Job
 
                 ValidateJobExecutionContext(ctx);
 
-                _baseJobFactory = new BaseJobFactory(ctx, _jobCancelToken);
+                _baseJobFactory = new BaseJobFactory(ctx, JobCancelToken);
 
                 FilterJobData(ctx.JobDetails.JobDataMap);
                 FilterJobData(ctx.TriggerDetails.TriggerDataMap);

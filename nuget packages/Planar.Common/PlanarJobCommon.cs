@@ -338,7 +338,7 @@ namespace Planar.Job
             {
                 if (!PlanarMqttClient.Instance.IsConnected)
                 {
-                    await PlanarMqttClient.StartAsync(properties.PlanarHostname, properties.PlanarPort, null);
+                    await PlanarMqttClient.Initialize(properties.PlanarHostname, properties.PlanarPort, null);
                     await Task.Delay(4_000, _mainCancellationTokenSource.Token);
                 }
 

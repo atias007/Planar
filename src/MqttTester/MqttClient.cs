@@ -153,7 +153,7 @@ public sealed class MqttClient : IAsyncDisposable
     public async Task PublishAsync<T>(
         string topic,
         T message,
-        MqttQualityOfServiceLevel qos = MqttQualityOfServiceLevel.AtLeastOnce,
+        MqttQualityOfServiceLevel qos = MqttQualityOfServiceLevel.ExactlyOnce,
         bool retain = false,
         CancellationToken cancellationToken = default)
         where T : class

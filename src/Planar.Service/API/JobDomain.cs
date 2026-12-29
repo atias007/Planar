@@ -560,15 +560,17 @@ public partial class JobDomain(
             }
         }
 
+        var final = jobList.ToList();
+
         // paging & order by
-        var result = jobList
+        var result = final
             .Select(j => j)
             .OrderBy(j => j.Group)
             .ThenBy(j => j.Name)
             .SetPaging(request)
             .ToList();
 
-        return new PagingResponse<JobBasicDetails>(request, result, jobList.Count());
+        return new PagingResponse<JobBasicDetails>(request, result, final.Count());
     }
 
     public async Task<PagingResponse<JobAuditDto>> GetAudits(PagingRequest request)

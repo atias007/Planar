@@ -9,15 +9,15 @@ namespace Planar.Job
 
         TimeSpan JobRunTime { get; }
 
-        Task AddAggregateExceptionAsync(Exception ex, int maxItems = 25);
+        void AddAggregateException(Exception ex, int maxItems = 25);
 
         int ExceptionCount { get; }
 
         int? EffectedRows { get; }
 
-        Task IncreaseEffectedRowsAsync(int value = 1);
+        void IncreaseEffectedRows(int value = 1);
 
-        Task SetEffectedRowsAsync(int value);
+        void SetEffectedRows(int value);
 
         DateTime Now();
 
@@ -33,26 +33,14 @@ namespace Planar.Job
 
         Task ClearTriggerDataAsync();
 
-        Task UpdateProgressAsync(long current, long total);
+        void UpdateProgress(long current, long total);
 
-        Task UpdateProgressAsync(byte value);
+        void UpdateProgress(byte value);
 
-        Task RaiseCustomEventAsync(CustomMonitorEvents customMonitorEvents, string message);
+        void RaiseCustomEvent(CustomMonitorEvents customMonitorEvents, string message);
 
-#if NETSTANDARD2_0
-
-        Task InvokeJobAsync(string id, InvokeJobOptions options = null);
-
-#else
         Task InvokeJobAsync(string id, InvokeJobOptions? options = null);
-#endif
 
-#if NETSTANDARD2_0
-
-        Task QueueInvokeJobAsync(string id, DateTime dueDate, InvokeJobOptions options = null);
-
-#else
-        Task QueueInvokeJobAsync(string id, DateTime dueDate, InvokeJobOptions? options = null);
-#endif
+        void QueueInvokeJob(string id, DateTime dueDate, InvokeJobOptions? options = null);
     }
 }

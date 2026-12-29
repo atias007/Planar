@@ -42,7 +42,7 @@ namespace SomeJob
             var someSettings = Configuration.GetValue<string>("Some New Settings");
             Logger.LogInformation("Configuration: Some New Settings={Value}", someSettings);
 
-            await AddAggregateExceptionAsync(new Exception("agg ex"));
+            AddAggregateException(new Exception("agg ex"));
 
             var exists = context.MergedJobDataMap.Exists("X");
             Logger.LogDebug("Data X Exists: {Value}", exists);
@@ -61,17 +61,17 @@ namespace SomeJob
 
             var rows = EffectedRows;
             Logger.LogDebug("GetEffectedRows: {Value}", rows);
-            await SetEffectedRowsAsync(0);
+            SetEffectedRows(0);
             rows = EffectedRows;
             Logger.LogDebug("GetEffectedRows: {Value}", rows);
-            await IncreaseEffectedRowsAsync();
+            IncreaseEffectedRows();
             rows = EffectedRows;
             Logger.LogDebug("GetEffectedRows: {Value}", rows);
             Logger.LogWarning("JobRunTime: {JobRunTime}", JobRunTime);
             Logger.LogInformation("SomeDate: {SomeDate}", SomeDate);
             SomeDate = Now();
             Logger.LogWarning("Recovery: {Recovery}", context.Recovering);
-            await UpdateProgressAsync(66);
+            UpdateProgress(66);
 
             SimpleInt += 5;
             IgnoreData = "x";

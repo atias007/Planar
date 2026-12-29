@@ -93,9 +93,9 @@ internal class JobA : BaseJob
         foreach (var item in currencies)
         {
             Logger.LogInformation("{Name}: {Rate:N4}", item.Name, item.Rate);
-            await IncreaseEffectedRowsAsync();
+            IncreaseEffectedRows();
             current++;
-            await base.UpdateProgressAsync(current, total);
+            UpdateProgress(current, total);
             await Task.Delay(3000, cancellationToken);
         }
     }

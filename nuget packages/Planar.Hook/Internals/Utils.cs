@@ -11,7 +11,7 @@ namespace Planar.Hook.Internals
                 .Replace("\r", Consts.HookNewLineLogText1)
                 .Replace("\n", Consts.HookNewLineLogText1);
 
-            return new XElement("t", result).LastNode.ToString();
+            return new XElement("t", result).LastNode?.ToString() ?? string.Empty;
         }
     }
 }
