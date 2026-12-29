@@ -366,11 +366,13 @@ namespace Planar.Job
 
         private async Task PublishMessageAsync(MessageBrokerChannels channel, MqttQualityOfServiceLevel qos, object? message)
         {
+            if (!PlanarMqttClient.IsInitialized) { return; } // debug mode and unit tests
             await PlanarMqttClient.Instance.PublishMessageAsync(_context.FireInstanceId, channel, qos, message);
         }
 
         private void EnqueueMessage(MessageBrokerChannels channel, MqttQualityOfServiceLevel qos, object? message)
         {
+            if (!PlanarMqttClient.IsInitialized) { return; } // debug mode and unit tests
             PlanarMqttClient.Instance.EnqueueMessage(_context.FireInstanceId, channel, qos, message);
         }
     }

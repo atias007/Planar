@@ -23,11 +23,16 @@ namespace Planar.Job.Logger
         protected void Log(LogLevel logLevel, string message)
         {
             var entity = new LogEntity { Message = message, Level = logLevel };
-            PlanarMqttClient.Instance.EnqueueMessage(
-                _fireInstanceId,
-                MessageBrokerChannels.AppendLog,
-                MqttQualityOfServiceLevel.ExactlyOnce,
-                entity);
+
+            // There is no MQTT client in debug mode and unit tests
+            if (PlanarMqttClient.IsInitialized)
+            {
+                PlanarMqttClient.Instance.EnqueueMessage(
+                    _fireInstanceId,
+                    MessageBrokerChannels.AppendLog,
+                    MqttQualityOfServiceLevel.ExactlyOnce,
+                    entity);
+            }
 
             LogToConsole(entity.ToString());
         }
