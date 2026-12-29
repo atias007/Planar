@@ -13,18 +13,16 @@ internal class Job : BaseJob
 
     public override async ValueTask ExecuteJob(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
-        await SetEffectedRowsAsync(199);
-        return;
         for (int i = 0; i < 10; i++)
         {
             Logger.LogInformation("AggregateException: step {Iteration}", i);
             await Task.Delay(2_000, cancellationToken);
 
             var ex = new InvalidProgramException($"Invalid program exception {i}");
-            await AddAggregateExceptionAsync(ex, 60);
+            AddAggregateException(ex, 60);
 
-            await IncreaseEffectedRowsAsync();
-            await UpdateProgressAsync(i + 1, 10);
+            IncreaseEffectedRows();
+            UpdateProgress(i + 1, 10);
         }
 
         CheckAggregateException();

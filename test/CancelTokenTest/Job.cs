@@ -11,7 +11,7 @@ namespace CancelTokenTest
         {
         }
 
-        public override async Task ExecuteJob(IJobExecutionContext context)
+        public override async ValueTask ExecuteJob(IJobExecutionContext context, CancellationToken cancellationToken = default)
         {
             Logger.LogInformation($"Strat delay of 60sec... to cancel run: job cancel {context.JobDetails.Key.Group}.{context.JobDetails.Key.Name}...");
             await Task.Delay(60000);

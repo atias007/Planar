@@ -2,6 +2,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Planar.Job;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace LongRunningJob
@@ -12,12 +13,12 @@ namespace LongRunningJob
         {
         }
 
-        public override async Task ExecuteJob(IJobExecutionContext context)
+        public override async ValueTask ExecuteJob(IJobExecutionContext context, CancellationToken cancellationToken = default)
         {
             for (int i = 0; i < 130; i++)
             {
-                await UpdateProgressAsync(i, 130);
-                await SetEffectedRowsAsync(i + 1);
+                UpdateProgress(i, 130);
+                SetEffectedRows(i + 1);
 
                 if (i % 10 == 0)
                 {

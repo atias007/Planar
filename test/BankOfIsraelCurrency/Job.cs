@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Planar.Job;
 using RestSharp;
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace BankOfIsraelCurrency
@@ -19,7 +20,7 @@ namespace BankOfIsraelCurrency
             //// Do Nothig ////
         }
 
-        public override async Task ExecuteJob(IJobExecutionContext context)
+        public override async ValueTask ExecuteJob(IJobExecutionContext context, CancellationToken cancellationToken = default)
         {
             Logger.LogWarning("Sample Warning Log");
             var demo1 = Configuration["Demo1"];
@@ -48,14 +49,14 @@ namespace BankOfIsraelCurrency
             var response = await client.ExecuteAsync<Currencies>(request);
             if (response.IsSuccessful)
             {
-                await SetEffectedRowsAsync(0);
+                SetEffectedRows(0);
                 var counter = 0;
                 var data = response.Data.ExchangeRates;
                 foreach (var item in data)
                 {
-                    await UpdateProgressAsync(counter, data.Length);
+                    UpdateProgress(counter, data.Length);
                     Logger.LogInformation(" [x] Handle currency {Currency} with value {Value}", item.Key, item.CurrentExchangeRate);
-                    await IncreaseEffectedRowsAsync();
+                    IncreaseEffectedRows();
                     await Task.Delay(3000);
                     counter++;
                 }

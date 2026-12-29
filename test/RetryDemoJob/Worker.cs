@@ -2,6 +2,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Planar.Job;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace RetryDemoJob
@@ -12,7 +13,7 @@ namespace RetryDemoJob
         {
         }
 
-        public override Task ExecuteJob(IJobExecutionContext context)
+        public override async ValueTask ExecuteJob(IJobExecutionContext context, CancellationToken cancellationToken = default)
         {
             var isRetryTrigger = context.TriggerDetails.IsRetryTrigger;
             var hasRetry = context.TriggerDetails.HasRetry;

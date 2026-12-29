@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using MQTTnet;
 using MQTTnet.Protocol;
 using Newtonsoft.Json;
+using Planar.Job;
 using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -64,6 +65,7 @@ internal sealed class MqttConnectionOptions
 /// </summary>
 internal sealed partial class PlanarMqttClient : IAsyncDisposable
 {
+    private const int MaxPublishAttempts = 3;
     private const string Source = "https://planar.me";
 
     private static readonly JsonSerializerSettings _jsonSerializerSettings = new()
@@ -80,7 +82,7 @@ internal sealed partial class PlanarMqttClient : IAsyncDisposable
     private readonly object _lifecycleLock = new();
     private readonly ILogger? _logger;
     private readonly MqttConnectionOptions _options;
-    private readonly BlockingCollection<OutboxMessage> _publishQueue = [];
+    private readonly BlockingCollection<OutboxMessage> _publishQueue = new();
 
     private readonly CancellationTokenSource _stopping = new();
 
@@ -133,6 +135,11 @@ internal sealed partial class PlanarMqttClient : IAsyncDisposable
         }
 
         Client.DisconnectedAsync -= OnDisconnectedAsync;
+        var options = new MqttClientDisconnectOptions
+        {
+            Reason = MqttClientDisconnectOptionsReason.NormalDisconnection,
+        };
+        await Client.DisconnectAsync(options, CancellationToken.None);
         Client.Dispose();
         _stopping.Dispose();
         // _wakeUp is not disposed: a late disconnect event may still release it.
@@ -198,6 +205,19 @@ internal sealed partial class PlanarMqttClient : IAsyncDisposable
     {
         var bytes = SerializeMessage(fireInstanceId, channel, message);
         return PublishInnerAsync(fireInstanceId, bytes, qos, cancellationToken: _stopping.Token);
+    }
+
+    public Task SafeStopAsync(string fireInstanceId)
+    {
+        try
+        {
+            return StopAsync(fireInstanceId);
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(ex, "Fail to stop MQTT client with fire instance id {FireInstanceId}", fireInstanceId);
+            return Task.CompletedTask;
+        }
     }
 
     /// <summary>
@@ -277,6 +297,35 @@ internal sealed partial class PlanarMqttClient : IAsyncDisposable
         return capped * (0.5 + Random.Shared.NextDouble() / 2);
     }
 
+    private async Task HandlePublishQueue(CancellationToken stoppingToken)
+    {
+        await Task.Yield(); // Avoid running synchronously on the caller's thread.
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            OutboxMessage? message = null;
+            try
+            {
+                message = _publishQueue.Take(stoppingToken);
+            }
+            catch (OperationCanceledException)
+            {
+                // Normal shutdown.
+            }
+            if (message is not null)
+            {
+                try
+                {
+                    await PublishInnerAsync(message.FireInstanceId, message.Bytes, message.Qos, cancellationToken: stoppingToken);
+                }
+                catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+                {
+                    _logger?.LogError(ex, "Could not publish MQTT message to topic '{Topic}'", message.FireInstanceId);
+                    await Task.Delay(1_000, stoppingToken); // Avoid a tight loop if the broker is down.
+                }
+            }
+        }
+    }
+
     private Task OnDisconnectedAsync(MqttClientDisconnectedEventArgs args)
     {
         if (args.ClientWasConnected)
@@ -291,9 +340,10 @@ internal sealed partial class PlanarMqttClient : IAsyncDisposable
     /// <summary>
     /// Serializes <paramref name="message"/> to UTF-8 JSON and publishes it. With the default QoS
     /// it returns once the broker confirmed the message. Safe to call from any thread.
-    /// Messages are not queued: this throws while there is no connection.
+    /// A failed publish is retried, up to <see cref="MaxPublishAttempts"/> attempts in total, so a
+    /// message may be delivered more than once. Cancellation is never retried.
     /// </summary>
-    /// <exception cref="MqttPublishException">The broker did not confirm the message.</exception>
+    /// <exception cref="MqttPublishException">The broker did not confirm the message in any attempt.</exception>
     private async Task PublishInnerAsync(
         string topic,
         byte[] bytes,
@@ -303,7 +353,7 @@ internal sealed partial class PlanarMqttClient : IAsyncDisposable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(topic);
 
-        // Outside the try block, so serialization errors are not reported as broker errors.
+        // Outside the retry loop, since an invalid message fails the same way every time.
         var mqttMessage = new MqttApplicationMessageBuilder()
             .WithTopic(topic)
             .WithPayload(bytes)
@@ -311,6 +361,30 @@ internal sealed partial class PlanarMqttClient : IAsyncDisposable
             .WithRetainFlag(retain)
             .Build();
 
+        for (var attempt = 1; attempt < MaxPublishAttempts; attempt++)
+        {
+            try
+            {
+                await PublishOnceAsync(mqttMessage, cancellationToken);
+                return;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Gives the background loop time to reconnect: 1s, then 2s.
+                var delay = TimeSpan.FromSeconds(attempt - 1);
+                await Task.Delay(delay, cancellationToken);
+            }
+        }
+
+        throw new MqttPublishException($"Could not publish to MQTT topic '{mqttMessage.Topic}' after {MaxPublishAttempts} attempts.");
+    }
+
+    /// <summary>
+    /// Makes a single publish attempt. Throws <see cref="OperationCanceledException"/> only when
+    /// <paramref name="cancellationToken"/> is canceled; a publish timeout is a <see cref="MqttPublishException"/>.
+    /// </summary>
+    private async Task PublishOnceAsync(MqttApplicationMessage mqttMessage, CancellationToken cancellationToken)
+    {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(_options.PublishTimeout);
 
@@ -326,13 +400,13 @@ internal sealed partial class PlanarMqttClient : IAsyncDisposable
         }
         catch (Exception ex)
         {
-            throw new MqttPublishException($"Could not publish to MQTT topic '{topic}'.", ex);
+            throw new MqttPublishException($"Could not publish to MQTT topic '{mqttMessage.Topic}'.", ex);
         }
 
         if (!result.IsSuccess)
         {
             throw new MqttPublishException(
-                $"MQTT broker rejected the message to topic '{topic}': {result.ReasonCode} {result.ReasonString}");
+                $"MQTT broker rejected the message to topic '{mqttMessage.Topic}': {result.ReasonCode} {result.ReasonString}");
         }
     }
 
@@ -371,11 +445,49 @@ internal sealed partial class PlanarMqttClient : IAsyncDisposable
         await DisconnectAsync();
     }
 
+    private async Task SafeWarnLostOfLogs(string fireInstanceId, double defaultWaitSeconds, int pendingBefore, int pendingAfter)
+    {
+        try
+        {
+            if (pendingAfter <= 0) { return; }
+            var delta = pendingBefore - pendingAfter;
+
+            var messages = new string[] {
+                        "there are many logs in MQTT outgoing queue. some of them will not be saved.",
+                        $"for {defaultWaitSeconds:N0} seconds, after job finish to run, the job flushes {delta:N0} log item.",
+                        $"{pendingAfter:N0} log messages remains in queue and will not be saved.",
+                        $"you can increase the flush default timeout of {defaultWaitSeconds:N0} seconds by settings the LogFlushTimeout property of PlanarJobStartProperties class which you can pass to Start/StartAsync startup method of PlanarJob"
+                    };
+
+            foreach (var message in messages)
+            {
+                var entity = new LogEntity { Message = message, Level = LogLevel.Warning };
+                await PublishMessageAsync(fireInstanceId, MessageBrokerChannels.AppendLog, MqttQualityOfServiceLevel.ExactlyOnce, entity);
+            }
+        }
+        catch
+        {
+            // *** DO NOTHING *** //
+        }
+    }
+
     private byte[] SerializeMessage(string fireInstanceId, MessageBrokerChannels channel, object? message)
     {
         var cloudEvent = CreateCloudEvent(fireInstanceId, channel, message);
         var bytes = _formatter.EncodeStructuredModeMessage(cloudEvent, out _);
         return bytes.ToArray();
+    }
+
+    private async Task StopAsync(string fireInstanceId)
+    {
+        var defaultWait = PlanarJobCommon.Properties.LogFlushTimeout;
+        var pendingBefore = _publishQueue.Count;
+        await WaitUntilEmptyAsync(defaultWait);
+        var pendingAfter = _publishQueue.Count;
+
+        await SafeWarnLostOfLogs(fireInstanceId, defaultWait.TotalSeconds, pendingBefore, pendingAfter);
+
+        await DisposeAsync();
     }
 
     private async Task<bool> TryConnectAsync(CancellationToken stoppingToken)
@@ -422,40 +534,20 @@ internal sealed partial class PlanarMqttClient : IAsyncDisposable
         }
     }
 
-    private async Task HandlePublishQueue(CancellationToken stoppingToken)
+    private async Task WaitUntilEmptyAsync(TimeSpan span)
     {
-        await Task.Yield(); // Avoid running synchronously on the caller's thread.
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            OutboxMessage? message = null;
-            try
-            {
-                message = _publishQueue.Take(stoppingToken);
-            }
-            catch (OperationCanceledException)
-            {
-                // Normal shutdown.
-            }
-            if (message is not null)
-            {
-                try
-                {
-                    await PublishInnerAsync(message.FireInstanceId, message.Bytes, message.Qos, cancellationToken: stoppingToken);
-                }
-                catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
-                {
-                    _logger?.LogError(ex, "Could not publish MQTT message to topic '{Topic}'", message.FireInstanceId);
-                    await Task.Delay(1_000, stoppingToken); // Avoid a tight loop if the broker is down.
-                }
-            }
-        }
-    }
-
-    private async Task WaitUntilEmptyAsync(CancellationToken stoppingToken)
-    {
+        if (_publishQueue.Count == 0) { return; }
+        using var cts = new CancellationTokenSource(span);
         while (_publishQueue.Count > 0)
         {
-            await Task.Delay(200, stoppingToken);
+            try
+            {
+                await Task.Delay(200, cts.Token);
+            }
+            catch (TaskCanceledException)
+            {
+                // DO NOTHING: The queue may still have messages, but the application is shutting down anyway.
+            }
         }
 
         _publishQueue.CompleteAdding();

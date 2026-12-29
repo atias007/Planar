@@ -11,7 +11,7 @@ internal class Job : BaseJob
     {
     }
 
-    public override async Task ExecuteJob(IJobExecutionContext context)
+    public override async ValueTask ExecuteJob(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         Logger.LogInformation("Executing TestInvokeJobApi Job...");
         Logger.LogInformation("Wait 10 seconds...");

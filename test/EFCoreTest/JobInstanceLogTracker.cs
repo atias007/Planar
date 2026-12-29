@@ -14,7 +14,7 @@ namespace EFCoreTest
         {
         }
 
-        public override async Task ExecuteJob(IJobExecutionContext context)
+        public override async ValueTask ExecuteJob(IJobExecutionContext context, CancellationToken cancellationToken = default)
         {
             Logger.LogInformation("Start with id {Id}", LastId);
 
@@ -25,7 +25,7 @@ namespace EFCoreTest
             Logger.LogInformation("Last id {Id}", LastId);
 
             var baseJob = ServiceProvider.GetRequiredService<IBaseJob>();
-            await SetEffectedRowsAsync(1);
+            SetEffectedRows(1);
         }
 
         public override void RegisterServices(IConfiguration configuration, IServiceCollection services, IJobExecutionContext context)
