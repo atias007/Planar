@@ -260,6 +260,7 @@ public abstract partial class BaseJob : IBaseJob
             throw;
         }
 
+        await PlanarMqttClient.Instance.SafeStopAsync(_context.FireInstanceId);
         throw new PlanarJobException("Fail to initialize message broker. Communication to planar fail");
     }
 
@@ -297,15 +298,15 @@ public abstract partial class BaseJob : IBaseJob
 
         try
         {
-            _executeResetEvent = new AutoResetEvent(false);
+            // The client keeps connecting in the background between attempts, so it may already be connected here
+            _executeResetEvent ??= new AutoResetEvent(false);
             PlanarMqttClient.Instance.Start();
-            if (!_executeResetEvent.WaitOne(connectTimeout)) { throw new PlanarJobException("MQTT connection timeout"); }
+            if (!PlanarMqttClient.Instance.IsConnected && !_executeResetEvent.WaitOne(connectTimeout)) { throw new PlanarJobException("MQTT connection timeout"); }
             await PlanarMqttClient.Instance.Client.PingAsync(CancellationToken.None);
             return true;
         }
         catch
         {
-            await PlanarMqttClient.Instance.SafeStopAsync(_context.FireInstanceId);
             await Task.Delay(500, JobCancelToken);
             return false;
         }
