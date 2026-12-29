@@ -130,6 +130,7 @@ public abstract partial class BaseJob : IBaseJob
         {
             await SafeHandleAsync(() => SendHealthCheckSignal(1));
             await SafeSetEffectedRows();
+            await SafeSetProgress();
             _timeoutTimer?.Stop();
             _timeoutCancelTokenSource?.Dispose();
             _linkedCancelTokenSource?.Dispose();
@@ -148,16 +149,29 @@ public abstract partial class BaseJob : IBaseJob
 
     private async Task SafeSetEffectedRows()
     {
+        if (PlanarJobCommon.Mode != RunningMode.Release) { return; }
+
         await SafeHandleAsync(async () =>
         {
-            if (PlanarJobCommon.Mode == RunningMode.Release)
-            {
-                await PlanarMqttClient.Instance.PublishMessageAsync(
-                    _context.FireInstanceId,
-                    MessageBrokerChannels.SetEffectedRows,
-                    MqttQualityOfServiceLevel.AtLeastOnce,
-                    _baseJobFactory.EffectedRows);
-            }
+            await PlanarMqttClient.Instance.PublishMessageAsync(
+                _context.FireInstanceId,
+                MessageBrokerChannels.SetEffectedRows,
+                MqttQualityOfServiceLevel.AtLeastOnce,
+                _baseJobFactory.EffectedRows);
+        });
+    }
+
+    private async Task SafeSetProgress()
+    {
+        if (PlanarJobCommon.Mode != RunningMode.Release) { return; }
+
+        await SafeHandleAsync(async () =>
+        {
+            await PlanarMqttClient.Instance.PublishMessageAsync(
+                _context.FireInstanceId,
+                MessageBrokerChannels.UpdateProgress,
+                MqttQualityOfServiceLevel.AtLeastOnce,
+                100);
         });
     }
 

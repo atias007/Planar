@@ -570,7 +570,7 @@ public partial class JobDomain(
             .SetPaging(request)
             .ToList();
 
-        return new PagingResponse<JobBasicDetails>(request, result, final.Count());
+        return new PagingResponse<JobBasicDetails>(request, result, final.Count);
     }
 
     public async Task<PagingResponse<JobAuditDto>> GetAudits(PagingRequest request)
@@ -734,7 +734,7 @@ public partial class JobDomain(
         {
             var result = await dal.GetLastInstanceId(jobKey, invokeDate, cancellationToken);
             if (result != null) { return result; }
-            if (i % 10 == 0)
+            if (i % 10 == 9)
             {
                 var running = await GetRunning();
                 var exists = running.Exists(d => d.Id == id || string.Equals($"{d.Group}.{d.Name}", id, StringComparison.OrdinalIgnoreCase));
