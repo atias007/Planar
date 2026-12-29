@@ -361,22 +361,22 @@ internal sealed partial class PlanarMqttClient : IAsyncDisposable
             .WithRetainFlag(retain)
             .Build();
 
-        for (var attempt = 1; attempt < MaxPublishAttempts; attempt++)
+#pragma warning disable S1994 // "for" loop increment clauses should modify the loops' counters
+        for (var attempt = 1; ; attempt++)
         {
             try
             {
                 await PublishOnceAsync(mqttMessage, cancellationToken);
                 return;
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException && attempt < MaxPublishAttempts)
             {
                 // Gives the background loop time to reconnect: 1s, then 2s.
-                var delay = TimeSpan.FromSeconds(attempt - 1);
+                var delay = TimeSpan.FromSeconds(attempt);
                 await Task.Delay(delay, cancellationToken);
             }
         }
-
-        throw new MqttPublishException($"Could not publish to MQTT topic '{mqttMessage.Topic}' after {MaxPublishAttempts} attempts.");
+#pragma warning restore S1994 // "for" loop increment clauses should modify the loops' counters
     }
 
     /// <summary>
