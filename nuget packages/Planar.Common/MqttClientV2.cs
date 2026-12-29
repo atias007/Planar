@@ -218,16 +218,15 @@ internal sealed partial class PlanarMqttClient : IAsyncDisposable
         return PublishInnerAsync(fireInstanceId, bytes, qos, cancellationToken: _stopping.Token);
     }
 
-    public Task SafeStopAsync(string fireInstanceId)
+    public async Task SafeStopAsync(string fireInstanceId)
     {
         try
         {
-            return StopAsync(fireInstanceId);
+            await StopAsync(fireInstanceId);
         }
         catch (Exception ex)
         {
             _logger?.LogError(ex, "Fail to stop MQTT client with fire instance id {FireInstanceId}", fireInstanceId);
-            return Task.CompletedTask;
         }
     }
 
