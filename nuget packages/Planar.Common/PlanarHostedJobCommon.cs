@@ -120,7 +120,10 @@ namespace Planar.Job
             {
                 try
                 {
-                    await PlanarMqttClient.Instance.PublishMessageAsync(fireInstanceId, MessageBrokerChannels.FinishInvokeJob, MQTTnet.Protocol.MqttQualityOfServiceLevel.AtLeastOnce);
+                    await PlanarMqttClient.Instance.PublishMessageAsync(
+                        fireInstanceId,
+                        MessageBrokerChannels.FinishInvokeJob,
+                        MQTTnet.Protocol.MqttQualityOfServiceLevel.AtLeastOnce);
                 }
                 catch
                 {
