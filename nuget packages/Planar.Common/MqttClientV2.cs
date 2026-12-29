@@ -388,6 +388,9 @@ internal sealed partial class PlanarMqttClient : IAsyncDisposable
             {
                 // Gives the background loop time to reconnect: 1s, then 2s.
                 var delay = TimeSpan.FromSeconds(attempt);
+                _logger?.LogWarning(ex,
+                    "Publish to MQTT topic '{Topic}' failed (attempt {Attempt}/{MaxAttempts}). Retrying in {Delay}s",
+                    topic, attempt, MaxPublishAttempts, delay.TotalSeconds);
                 await Task.Delay(delay, cancellationToken);
             }
         }
