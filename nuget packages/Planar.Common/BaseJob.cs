@@ -128,7 +128,7 @@ public abstract partial class BaseJob : IBaseJob
         }
         finally
         {
-            await SendHealthCheckSignal(1);
+            await SafeHandleAsync(() => SendHealthCheckSignal(1));
             await SafeSetEffectedRows();
             _timeoutTimer?.Stop();
             _timeoutCancelTokenSource?.Dispose();
