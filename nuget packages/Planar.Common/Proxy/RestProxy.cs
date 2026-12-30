@@ -14,7 +14,7 @@ namespace Planar.Common.Proxy
         public const int DefaultPort = 2306;
         public const int DefaultSecurePort = 2610;
 
-        private readonly object _lock = new object();
+        private readonly Lock _lock = new();
 
         public string Host { get; private set; } = DefaultHost;
         public int Port { get; private set; } = DefaultPort;
@@ -45,6 +45,7 @@ namespace Planar.Common.Proxy
 
         internal static HttpClient CreateHttpClient(Uri baseAddress, string token = null)
 #else
+
         internal static HttpClient CreateHttpClient(Uri baseAddress, string? token = null)
 #endif
         {

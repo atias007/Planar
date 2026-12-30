@@ -1,8 +1,6 @@
 ﻿using Core.JsonConvertor;
 using Newtonsoft.Json;
 using Planar.CLI.DataProtect;
-using Polly;
-using Polly.Retry;
 using RestSharp;
 using RestSharp.Serializers.NewtonsoftJson;
 using Spectre.Console;
@@ -128,8 +126,8 @@ internal static class RestProxy
         if (!LoginProxy.IsAuthorized) { return false; }
         if (response.StatusCode != HttpStatusCode.Unauthorized) { return false; }
 
-        var reloginResponse = await LoginProxy.Relogin(cancellationToken);
-        return reloginResponse.IsSuccessful;
+        var re_login_response = await LoginProxy.Relogin(cancellationToken);
+        return re_login_response.IsSuccessful;
     }
 
     private static void SetDefaultRequestTimeout(RestRequest request)
@@ -138,16 +136,5 @@ internal static class RestProxy
         {
             request.Timeout = TimeSpan.FromMilliseconds(10_000);
         }
-    }
-
-    private static bool IsTransient(RestResponse r)
-    {
-        // No HTTP response: network failure or timeout (not caller cancellation)
-        if (r.StatusCode == 0)
-        {
-            return r.ResponseStatus is ResponseStatus.Error or ResponseStatus.TimedOut;
-        }
-
-        return (int)r.StatusCode is 408 or 429 or >= 500;
     }
 }

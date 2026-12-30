@@ -14,7 +14,7 @@ namespace Planar.Job
 {
     internal class BaseJobFactory : IBaseJob
     {
-        private static readonly object Locker = new();
+        private static readonly Lock Locker = new();
         private readonly SemaphoreSlim _semaphoreSlim = new(1, 1);
         private readonly bool _isNowOverrideValueExists;
         private readonly DateTime? _nowOverrideValue;

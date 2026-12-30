@@ -80,7 +80,7 @@ namespace Planar.Common
             var parser = new Parser(new StringReader(yamlText));
             while (parser.MoveNext())
                 if (parser.Current is DocumentStart ds)
-                    startLines.Add(ds.Start.Line);
+                    startLines.Add(Convert.ToInt32(ds.Start.Line));
 
             // 2. slice the original text on those boundaries
             var lines = yamlText.Split('\n');

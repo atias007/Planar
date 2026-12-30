@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using System.Threading;
 
 namespace Planar.Common.Proxy
 {
@@ -11,7 +12,7 @@ namespace Planar.Common.Proxy
 #else
         private static JsonSerializerOptions? _serOptions;
 #endif
-        private static readonly object _lock = new object();
+        private static readonly Lock _lock = new();
 
         public static JsonSerializerOptions SerializerOptions
         {
@@ -40,6 +41,7 @@ namespace Planar.Common.Proxy
         public static string Serialize(object obj)
 
 #else
+
         public static string? Serialize(object? obj)
 #endif
         {
@@ -53,6 +55,7 @@ namespace Planar.Common.Proxy
         public static T Deserialize<T>(string json) where T : class
 
 #else
+
         public static T? Deserialize<T>(string? json) where T : class
 #endif
         {

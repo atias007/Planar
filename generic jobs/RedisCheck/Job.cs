@@ -171,7 +171,7 @@ internal partial class Job : BaseCheckJob
 
     private async Task InvokeHealthCheckInner(HealthCheck healthCheck)
     {
-        string? GetLineValue(IEnumerable<string> lines, string name)
+        static string? GetLineValue(IEnumerable<string> lines, string name)
         {
             if (lines == null) { return null; }
             var line = lines.FirstOrDefault(l => l.StartsWith($"{name}:"));

@@ -4,13 +4,14 @@ using Planar.CLI.CliGeneral;
 using Planar.Common;
 using System;
 using System.Text;
+using System.Threading;
 
 namespace Planar.Job.Logger
 {
     internal abstract class BaseLogger
     {
-        private static readonly StringBuilder _logBuilder = new StringBuilder();
-        private static readonly object _locker = new object();
+        private static readonly StringBuilder _logBuilder = new();
+        private static readonly Lock _locker = new();
         private readonly string _fireInstanceId;
 
         protected BaseLogger(string fireInstanceId)
