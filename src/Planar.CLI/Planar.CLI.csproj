@@ -41,8 +41,8 @@
 
 	<ItemGroup>
 		<PackageReference Include="AsciiChart.Sharp" Version="1.0.3" />
-		<PackageReference Include="Microsoft.AspNetCore.DataProtection" Version="10.0.16" />
-		<PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
+		<PackageReference Include="Microsoft.AspNetCore.DataProtection" Version="11.0.1" />
+		<PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
 		<PackageReference Include="Polly.Core" Version="8.9.1" />
 		<PackageReference Include="ReadLine" Version="2.0.1" />
 		<PackageReference Include="RestSharp" Version="114.1.0" />
@@ -52,7 +52,7 @@
 		  <PrivateAssets>all</PrivateAssets>
 		</PackageReference>
 		<PackageReference Include="Spectre.Console" Version="0.58.0" />
-		<PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.16" />
+		<PackageReference Include="System.Security.Cryptography.Xml" Version="11.0.1" />
 	</ItemGroup>
 
 	<ItemGroup>
