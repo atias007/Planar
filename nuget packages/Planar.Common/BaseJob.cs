@@ -33,7 +33,7 @@ public abstract partial class BaseJob : IBaseJob
     private CancellationToken JobCancelToken => _linkedCancelTokenSource?.Token ?? CancellationToken.None;
 
     private bool _isHosted = false;
-    private JobExecutionContext _context = new JobExecutionContext();
+    private JobExecutionContext _context = new();
     private bool _inConfiguration;
 
     public int? EffectedRows => _baseJobFactory.EffectedRows;
@@ -91,7 +91,7 @@ public abstract partial class BaseJob : IBaseJob
         try { InitializeConfiguration(_context, configureAction); } catch (Exception ex) { initializeException ??= ex; }
         try { InitializeDependencyInjection(_context, _baseJobFactory, registerServicesAction); } catch (Exception ex) { initializeException ??= ex; }
 
-        await OpenMqttConnection();
+        await EnsureMqttConnection(_logger);
 
         try
         {
@@ -243,7 +243,7 @@ public abstract partial class BaseJob : IBaseJob
         return $"{timeSpan:hh\\:mm\\:ss}";
     }
 
-    private async Task OpenMqttConnection()
+    private async Task EnsureMqttConnection(ILogger? logger)
     {
         if (PlanarJobCommon.Mode != RunningMode.Release) { return; }
         if (PlanarMqttClient.IsInitialized && PlanarMqttClient.Instance.IsConnected) { return; }
@@ -252,7 +252,7 @@ public abstract partial class BaseJob : IBaseJob
 
         try
         {
-            await InitializeMqttClient(null);
+            await InitializeMqttClient(logger);
         }
         catch (Exception ex)
         {
@@ -625,13 +625,8 @@ public abstract partial class BaseJob : IBaseJob
 
             ctx.FillMergedJobDataMap();
 
-            // Debug mode need to manually read settings file/s
-            if (PlanarJobCommon.Mode == RunningMode.Debug)
-            {
-                var settings = JobSettingsLoader.LoadJobSettings(null, ctx.JobSettings);
-                ctx.JobSettings = ctx.JobSettings.Merge(settings);
-                ctx.JobSettings = new Dictionary<string, string?>(settings);
-            }
+            var settings = JobSettingsLoader.LoadJobSettings(null, ctx.JobSettings);
+            ctx.JobSettings = new Dictionary<string, string?>(settings);
 
             _context = ctx;
         }

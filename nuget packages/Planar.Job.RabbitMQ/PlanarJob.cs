@@ -17,22 +17,14 @@ namespace Planar.Job
 
     public static partial class PlanarJob
     {
-#if NETSTANDARD2_0
-        internal static RabbitMqJobStartProperties Properties { get; set; }
-        private static RabbitMqFactory _rabbitMqFactory;
-        private static ILogger _logger;
-
-#else
         internal static RabbitMqJobStartProperties Properties { get; set; } = null!;
         private static RabbitMqFactory? _rabbitMqFactory;
         private static ILogger? _logger;
-
-#endif
         public static PlanarJobDebugger Debugger => PlanarJobCommon.Debugger;
 
         public async static Task StartAsync(RabbitMqJobStartProperties properties)
         {
-            if (properties == null) { throw new ArgumentNullException(nameof(properties)); }
+            ArgumentNullException.ThrowIfNull(properties);
             PlanarJobCommon.Properties = properties;
 
             Console.OutputEncoding = Encoding.UTF8;

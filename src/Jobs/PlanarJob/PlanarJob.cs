@@ -537,9 +537,8 @@ public abstract class PlanarJob(
 
             if (FinalOutputText.Length > 0)
             {
-                var outputText = FinalOutputText.ToString();
-                MessageBroker.AppendLogRaw(outputText);
-                if (outputText.Contains(nameof(PlanarJobException)))
+                MessageBroker.AppendLogRaw(FinalOutputText);
+                if (FinalOutputText.Contains(nameof(PlanarJobException)))
                 {
                     throw new PlanarJobException("fail to execute job");
                 }

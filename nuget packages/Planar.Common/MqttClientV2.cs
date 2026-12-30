@@ -83,7 +83,7 @@ internal sealed partial class PlanarMqttClient : IAsyncDisposable
     private readonly ILogger? _logger;
     private readonly MqttConnectionOptions _options;
     private readonly Task _publishLoop;
-    private readonly BlockingCollection<OutboxMessage> _publishQueue = new();
+    private readonly BlockingCollection<OutboxMessage> _publishQueue = [];
 
     private readonly CancellationTokenSource _stopping = new();
 
