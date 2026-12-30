@@ -55,12 +55,13 @@ namespace Planar.Job
         }
 
 #else
+
         private static SortedDictionary<string, string?> MergeDictionaries(
             IReadOnlyDictionary<string, string?> dicA,
             IReadOnlyDictionary<string, string?> dicB)
         {
-            if (dicA == null) throw new ArgumentNullException(nameof(dicA));
-            if (dicB == null) throw new ArgumentNullException(nameof(dicB));
+            ArgumentNullException.ThrowIfNull(dicA);
+            ArgumentNullException.ThrowIfNull(dicB);
 
             var result = new SortedDictionary<string, string?>(
                 dicA.ToDictionary(kvp => kvp.Key, kvp => kvp.Value),
@@ -73,6 +74,7 @@ namespace Planar.Job
 
             return result;
         }
+
 #endif
     }
 }

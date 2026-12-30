@@ -142,7 +142,7 @@ public class JobDomainSse(IServiceProvider serviceProvider) : BaseBL<JobDomainSs
         foreach (var item in log)
         {
             if (cts.IsCancellationRequested) { break; }
-            if (log == null) { continue; }
+            if (item == null) { continue; }
             await context.WriteResponse(item, cts.Token);
         }
     }

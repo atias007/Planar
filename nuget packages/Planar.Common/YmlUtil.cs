@@ -118,8 +118,8 @@ namespace Planar.Common
 
         public static string ReplaceLineEndings(this string text, string replacementText)
         {
-            if (text == null) throw new ArgumentNullException(nameof(text));
-            if (replacementText == null) throw new ArgumentNullException(nameof(replacementText));
+            ArgumentNullException.ThrowIfNull(text);
+            ArgumentNullException.ThrowIfNull(replacementText);
 
             int first = IndexOfNewLineChar(text, 0);
             if (first < 0)

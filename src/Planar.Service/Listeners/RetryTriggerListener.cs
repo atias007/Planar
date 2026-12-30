@@ -117,6 +117,8 @@ public class RetryTriggerListener(IServiceScopeFactory serviceScopeFactory, ILog
                 // DO NOHING //
                 return;
             }
+
+            throw;
         }
     }
 }

@@ -69,7 +69,7 @@ namespace Planar.Common
             {
                 var source = nameof(MapJobInstanceProperties);
                 _logger?.LogError(ex, "Fail at {Source} with job {Group}.{Name}", source, context.JobDetails.Key.Group, context.JobDetails.Key.Name);
-                throw;
+                throw new PlanarJobException("Fail to map job instance properties", ex);
             }
         }
 
@@ -77,6 +77,7 @@ namespace Planar.Common
 
         private void MapProperty(IKey jobKey, PropertyInfo prop, KeyValuePair<string, string> data, object instance)
 #else
+
         private void MapProperty(IKey jobKey, PropertyInfo? prop, KeyValuePair<string, string?> data, object instance)
 #endif
         {

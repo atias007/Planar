@@ -26,7 +26,7 @@ internal class LimitQueue<T>(int limit) : ConcurrentQueue<T>
 
 internal class LimitQueue(string name) : ConcurrentQueue<string>
 {
-    private const int maxSize = 2 * 20 * 1024 * 1024; // 20mb
+    private const int maxSize = 20 * 1024 * 1024; // 20mb
     private readonly DateTime _created = DateTime.UtcNow;
     private DateTime _updated = DateTime.UtcNow;
     private int _size = 0;

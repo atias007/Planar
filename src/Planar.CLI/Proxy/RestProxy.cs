@@ -5,7 +5,9 @@ using RestSharp;
 using RestSharp.Serializers.NewtonsoftJson;
 using Spectre.Console;
 using System;
+using System.IO;
 using System.Net;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -18,6 +20,7 @@ internal static class RestProxy
     public static string Host { get; set; } = ConnectUtil.DefaultHost;
     public static int Port { get; set; } = ConnectUtil.DefaultPort;
     public static bool SecureProtocol { get; set; }
+    private readonly static string PlanarUserAgent = $"{Consts.CliUserAgent}{Program.Version}";
     internal static Uri BaseUri => new UriBuilder(Schema, Host, Port).Uri;
 
     private static RestClient Proxy
@@ -32,7 +35,7 @@ internal static class RestProxy
                 {
                     BaseUrl = BaseUri,
                     Timeout = TimeSpan.FromMilliseconds(60_000),
-                    UserAgent = $"{Consts.CliUserAgent}{Program.Version}"
+                    UserAgent = PlanarUserAgent
                 };
 
                 var serOptions = new JsonSerializerSettings();
@@ -82,6 +85,52 @@ internal static class RestProxy
         return result;
     }
 
+    public static async Task<HttpResponseMessage> ExecuteStream(string path, Action<string> action, CancellationToken cancellationToken)
+    {
+        var task = ExecuteStreamInner(path, action, cancellationToken);
+        var result = await task.Spinner();
+        return result;
+    }
+
+    private static async Task<HttpResponseMessage> ExecuteStreamInner(string path, Action<string> action, CancellationToken cancellationToken)
+    {
+        var builder = new UriBuilder(BaseUri) { Path = path };
+        using var client = new HttpClient();
+
+        // add to client default header
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(PlanarUserAgent);
+        client.DefaultRequestHeaders.Add(Consts.CliUserName, Environment.UserName);
+        client.DefaultRequestHeaders.Add(Consts.CliUserDomainName, Environment.UserDomainName);
+
+        if (!string.IsNullOrEmpty(LoginProxy.Token))
+        {
+            client.DefaultRequestHeaders.Add("Authorization", $"Bearer {LoginProxy.Token}");
+        }
+
+        var uri = builder.Uri;
+        client.Timeout = TimeSpan.FromSeconds(10);
+        var httpRequest = new HttpRequestMessage(HttpMethod.Get, uri);
+
+        var response = await client.SendAsync(httpRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        if (await RefreshToken(response.StatusCode, cancellationToken))
+        {
+            response = await client.SendAsync(httpRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        }
+
+        if (!response.IsSuccessStatusCode) { return response; }
+
+        using var body = await response.Content.ReadAsStreamAsync(cancellationToken).Spinner();
+        using var reader = new StreamReader(body);
+
+        while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } value)
+        {
+            if (value == null) { break; }
+            action(value);
+        }
+
+        return response;
+    }
+
     public static Task<RestResponse<TResponse>> InvokeWithoutSpinner<TResponse>(RestRequest request, CancellationToken cancellationToken)
     {
         return InvokeInner<TResponse>(request, cancellationToken);
@@ -101,7 +150,7 @@ internal static class RestProxy
     {
         SetDefaultRequestTimeout(request);
         var response = await Proxy.ExecuteWithRetryAsync(request, cancellationToken);
-        if (await RefreshToken(response, cancellationToken))
+        if (await RefreshToken(response.StatusCode, cancellationToken))
         {
             response = await Proxy.ExecuteWithRetryAsync(request, cancellationToken);
         }
@@ -113,7 +162,7 @@ internal static class RestProxy
     {
         SetDefaultRequestTimeout(request);
         var response = await Proxy.ExecuteWithRetryAsync<TResponse>(request, cancellationToken);
-        if (await RefreshToken(response, cancellationToken))
+        if (await RefreshToken(response.StatusCode, cancellationToken))
         {
             response = await Proxy.ExecuteWithRetryAsync<TResponse>(request, cancellationToken);
         }
@@ -121,10 +170,10 @@ internal static class RestProxy
         return response;
     }
 
-    private static async Task<bool> RefreshToken(RestResponse response, CancellationToken cancellationToken)
+    private static async Task<bool> RefreshToken(HttpStatusCode statusCode, CancellationToken cancellationToken)
     {
         if (!LoginProxy.IsAuthorized) { return false; }
-        if (response.StatusCode != HttpStatusCode.Unauthorized) { return false; }
+        if (statusCode != HttpStatusCode.Unauthorized) { return false; }
 
         var re_login_response = await LoginProxy.Relogin(cancellationToken);
         return re_login_response.IsSuccessful;
