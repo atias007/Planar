@@ -1,6 +1,7 @@
 ﻿using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Quartz;
+using Quartz.Serialization.Newtonsoft.Calendars;
 
 namespace Planar.Service.Calendars;
 

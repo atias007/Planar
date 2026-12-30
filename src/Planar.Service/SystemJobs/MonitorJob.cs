@@ -15,12 +15,12 @@ internal class MonitorJob(IServiceScopeFactory scopeFactory, ILogger<MonitorJob>
     private readonly IServiceScopeFactory _scopeFactory = scopeFactory;
     private static readonly int _periodMinutes = Convert.ToInt32(AppSettings.Monitor.MaxAlertsPeriod.TotalMinutes);
 
-    public async Task Execute(IJobExecutionContext context)
+    public async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         bool success = true;
         try
         {
-            await ResetMonitorCounter();
+            await ResetMonitorCounter(cancellationToken);
         }
         catch (Exception ex)
         {
@@ -30,7 +30,7 @@ internal class MonitorJob(IServiceScopeFactory scopeFactory, ILogger<MonitorJob>
 
         try
         {
-            await DeleteOldMonitorMutes();
+            await DeleteOldMonitorMutes(cancellationToken);
         }
         catch (Exception ex)
         {
@@ -51,17 +51,17 @@ internal class MonitorJob(IServiceScopeFactory scopeFactory, ILogger<MonitorJob>
         await ScheduleHighPriority<MonitorJob>(scheduler, description, cronexp, stoppingToken: stoppingToken);
     }
 
-    private async Task ResetMonitorCounter()
+    private async Task ResetMonitorCounter(CancellationToken cancellationToken = default)
     {
         using var scope = _scopeFactory.CreateScope();
         var dal = scope.ServiceProvider.GetRequiredService<IMonitorData>();
-        await dal.ResetMonitorCounter(_periodMinutes);
+        await dal.ResetMonitorCounter(_periodMinutes, cancellationToken);
     }
 
-    private async Task DeleteOldMonitorMutes()
+    private async Task DeleteOldMonitorMutes(CancellationToken cancellationToken = default)
     {
         using var scope = _scopeFactory.CreateScope();
         var dal = scope.ServiceProvider.GetRequiredService<IMonitorData>();
-        await dal.DeleteOldMonitorMutes();
+        await dal.DeleteOldMonitorMutes(cancellationToken);
     }
 }

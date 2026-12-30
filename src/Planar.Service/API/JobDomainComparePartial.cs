@@ -57,7 +57,7 @@ public partial class JobDomain
         // GlobalConfigKeys
         if (currentJobGlobalConfigKeysYml != newJobGlobalConfigKeysYml) { return true; }
 
-        // Trigges
+        // Triggers
         if (currentTriggers.Count != newTriggers.Count) { return true; }
 
         return HasChangesInTriggers(currentTriggers, newTriggers, options);
@@ -76,16 +76,12 @@ public partial class JobDomain
             if (currentTrigger.Key.Name != newTrigger.Key.Name) { return true; }
             if (currentTrigger.Description != newTrigger.Description) { return true; }
             if (currentTrigger.CalendarName != newTrigger.CalendarName) { return true; }
-            if (currentTrigger.MisfireInstruction != newTrigger.MisfireInstruction) { return true; }
+            if (currentTrigger.MisfireInstructionCode != newTrigger.MisfireInstructionCode) { return true; }
             if (currentTrigger.EndTimeUtc != newTrigger.EndTimeUtc) { return true; }
             if (currentTrigger.Priority != newTrigger.Priority) { return true; }
-            if (currentTrigger.HasMillisecondPrecision != newTrigger.HasMillisecondPrecision) { return true; }
 
-            var current_abs = ((Quartz.Impl.Triggers.AbstractTrigger)currentTrigger);
-            var new_abs = ((Quartz.Impl.Triggers.AbstractTrigger)newTrigger);
-            if (current_abs.IsPreferredNodeAuto != new_abs.IsPreferredNodeAuto) { return true; }
-            if (current_abs.PreferredNode != new_abs.PreferredNode) { return true; }
-            if (current_abs.ExecutionGroup != new_abs.ExecutionGroup) { return true; }
+            if (currentTrigger.PreferredNode != newTrigger.PreferredNode) { return true; }
+            if (currentTrigger.ExecutionGroup != newTrigger.ExecutionGroup) { return true; }
             //// ***IGNORE START TIME *** // if (currentTrigger.StartTimeUtc != newTrigger.StartTimeUtc) { return false; } *** IGNORE START TIME ***
 
             if (currentTrigger is ISimpleTrigger currentSimple && newTrigger is ISimpleTrigger newSimple)
@@ -111,10 +107,9 @@ public partial class JobDomain
 
     private static string GetDataMapJson(JobDataMap dataMap)
     {
-        var dict = dataMap.WrappedMap;
-        dict.Remove(Consts.JobId);
-        dict.Remove(Consts.TriggerId);
-        var json = JsonSerializer.Serialize(dict.ToImmutableSortedDictionary());
+        dataMap.Remove(Consts.JobId);
+        dataMap.Remove(Consts.TriggerId);
+        var json = JsonSerializer.Serialize(dataMap.ToImmutableSortedDictionary());
         return json;
     }
 }

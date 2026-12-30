@@ -11,25 +11,26 @@ namespace Planar;
 public abstract class SequenceJob(
     ILogger logger,
     IJobPropertyDataLayer dataLayer,
+    IJobHistoryPersistenceDataLayer historyDal,
     JobMonitorUtil jobMonitorUtil,
     IClusterUtil clusterUtil,
     IValidator<SequenceJobProperties> validator) :
-    BaseCommonJob<SequenceJobProperties>(logger, dataLayer, jobMonitorUtil, clusterUtil),
+    BaseCommonJob<SequenceJobProperties>(logger, dataLayer, historyDal, jobMonitorUtil, clusterUtil),
     ISequenceInstance
 {
     private ResetEventWrapper? _resetEvent;
     private readonly List<(bool, string)> _logs = [];
 
-    public override async Task Execute(IJobExecutionContext context)
+    public override async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         try
         {
-            await Initialize(context);
+            await Initialize(context, cancellationToken);
             await ValidateSequenceJob(ExecutionCancellationToken);
-            _ = SafeStartMonitorDuration(context);
+            _ = SafeStartMonitorDuration(context, ExecutionCancellationToken);
             SequenceManager.RegisterSequence(context.FireInstanceId, this);
             var task = ExecuteSequence(context);
-            await WaitForJobTask(context, task);
+            await WaitForJobTask(context, task, ExecutionCancellationToken);
             StopMonitorDuration();
             HandleSuccess();
         }
@@ -197,7 +198,7 @@ public abstract class SequenceJob(
                 _resetEvent.SetStatus(StepStatus.Finish);
                 AddLog(_resetEvent);
                 MessageBroker.IncreaseEffectedRows(1);
-                MessageBroker.UpdateProgress(index + 1, totalSteps);
+                MessageBroker.UpdateProgress(index + 1, totalSteps, cancellationToken);
             }
         }
     }

@@ -19,7 +19,6 @@ namespace Planar.Job
         public DateTimeOffset? EndTime { get; set; }
         public DateTimeOffset StartTime { get; set; }
         public int Priority { get; set; }
-        public bool HasMillisecondPrecision { get; set; }
         public bool HasRetry { get; set; }
         public bool IsRetryTrigger { get; set; }
         public bool? IsLastRetry { get; set; }

@@ -5,6 +5,7 @@ using Planar.Service.Reports;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Planar.Service.Data;
@@ -25,7 +26,7 @@ public interface IJobData : IJobPropertyDataLayer, IBaseDataLayer
 
     Task DeleteJobAudit(string jobId);
 
-    Task DeleteJobProperty(string jobId);
+    Task DeleteJobProperty(string jobId, CancellationToken cancellationToken);
 
     IQueryable<JobAudit> GetAudits();
 
@@ -37,7 +38,7 @@ public interface IJobData : IJobPropertyDataLayer, IBaseDataLayer
 
     Task<int?> GetJobFirstAudit(string id);
 
-    Task<IEnumerable<string>> GetJobPropertiesIds();
+    Task<IEnumerable<string>> GetJobPropertiesIds(CancellationToken cancellationToken);
 
     Task UpdateJobProperty(JobProperty jobProperty);
 
@@ -117,19 +118,19 @@ public class JobData(PlanarContext context) : BaseDataLayer(context)
             .ExecuteUpdateAsync(u => u.SetProperty(p => p.JobType, jobType));
     }
 
-    public async Task<IEnumerable<string>> GetJobPropertiesIds()
+    public async Task<IEnumerable<string>> GetJobPropertiesIds(CancellationToken cancellationToken)
     {
         var properties = await _context.JobProperties
             .AsNoTracking()
             .Select(j => j.JobId)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         return properties;
     }
 
-    public async Task DeleteJobProperty(string jobId)
+    public async Task DeleteJobProperty(string jobId, CancellationToken cancellationToken)
     {
-        await _context.JobProperties.Where(p => p.JobId == jobId).ExecuteDeleteAsync();
+        await _context.JobProperties.Where(p => p.JobId == jobId).ExecuteDeleteAsync(cancellationToken);
     }
 
     public async Task AddJobProperty(JobProperty jobProperty)

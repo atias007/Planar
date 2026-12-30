@@ -1,4 +1,6 @@
-﻿using PlanarJobInner;
+﻿using MQTTnet.Protocol;
+using Planar.Common;
+using PlanarJobInner;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -12,18 +14,22 @@ namespace Planar.Job
 {
     internal class BaseJobFactory : IBaseJob
     {
-        private static readonly object Locker = new object();
-        private readonly SemaphoreSlim _semaphoreSlim = new SemaphoreSlim(1, 1);
+        private static readonly Lock Locker = new();
+        private readonly SemaphoreSlim _semaphoreSlim = new(1, 1);
         private readonly bool _isNowOverrideValueExists;
         private readonly DateTime? _nowOverrideValue;
         private readonly IJobExecutionContext _context;
-        private readonly List<Exception> _exceptions = new List<Exception>();
-        private readonly Stopwatch _stopWatch = new Stopwatch();
+        private readonly List<Exception> _exceptions = [];
+        private readonly Stopwatch _stopWatch = new();
+        private readonly CancellationToken _jobCancelToken;
         private int? _effectedRows;
+        private int? _progress;
+        private int _counter;
 
-        public BaseJobFactory(IJobExecutionContext context)
+        public BaseJobFactory(IJobExecutionContext context, CancellationToken jobCancelToken)
         {
             _context = context;
+            _jobCancelToken = jobCancelToken;
             _isNowOverrideValueExists = _context.MergedJobDataMap.Exists(Consts.NowOverrideValue);
             if (_isNowOverrideValueExists)
             {
@@ -75,28 +81,21 @@ namespace Planar.Job
 
         #region AggregateException
 
-        public async Task AddAggregateExceptionAsync(Exception ex, int maxItems = 25)
+        public void AddAggregateException(Exception ex, int maxItems = 25)
         {
             if (ex == null) { return; }
             Guards.ThrowIfGreaterThan(maxItems, 1000, nameof(maxItems));
-
-            await _semaphoreSlim.WaitAsync(_context.CancellationToken);
-            try
+            lock (Locker)
             {
                 var message = new ExceptionDto(ex);
                 _exceptions.Add(ex);
-                await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.AddAggregateException, message);
-
+                EnqueueMessage(MessageBrokerChannels.AddAggregateException, MqttQualityOfServiceLevel.ExactlyOnce, message);
                 if (_exceptions.Count >= maxItems)
                 {
                     var topEx = new PlanarJobAggregateException($"Aggregate exception items exceeded maximum limit of {maxItems:N0} exceptions");
                     _exceptions.Insert(0, topEx);
                     CheckAggregateException();
                 }
-            }
-            finally
-            {
-                _semaphoreSlim.Release();
             }
         }
 
@@ -124,50 +123,40 @@ namespace Planar.Job
 
         #region Data
 
-#if NETSTANDARD2_0
-
-        public async Task PutJobDataAsync(string key, object value)
-#else
         public async Task PutJobDataAsync(string key, object? value)
-#endif
         {
             var message = new { Key = key, Value = value };
-            await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.PutJobData, message);
+            await PublishMessageAsync(MessageBrokerChannels.PutJobData, MqttQualityOfServiceLevel.ExactlyOnce, message);
         }
 
-#if NETSTANDARD2_0
-
-        public async Task PutTriggerDataAsync(string key, object value)
-#else
         public async Task PutTriggerDataAsync(string key, object? value)
-#endif
         {
             var message = new { Key = key, Value = value };
-            await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.PutTriggerData, message);
+            await PublishMessageAsync(MessageBrokerChannels.PutTriggerData, MqttQualityOfServiceLevel.ExactlyOnce, message);
         }
 
         public async Task RemoveJobDataAsync(string key)
         {
             var message = new { Key = key };
-            await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.RemoveJobData, message);
+            await PublishMessageAsync(MessageBrokerChannels.RemoveJobData, MqttQualityOfServiceLevel.ExactlyOnce, message);
         }
 
         public async Task RemoveTriggerDataAsync(string key)
         {
             var message = new { Key = key };
-            await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.RemoveTriggerData, message);
+            await PublishMessageAsync(MessageBrokerChannels.RemoveTriggerData, MqttQualityOfServiceLevel.ExactlyOnce, message);
         }
 
         public async Task ClearJobDataAsync()
         {
             var message = new { };
-            await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.ClearJobData, message);
+            await PublishMessageAsync(MessageBrokerChannels.ClearJobData, MqttQualityOfServiceLevel.ExactlyOnce, message);
         }
 
         public async Task ClearTriggerDataAsync()
         {
             var message = new { };
-            await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.ClearTriggerData, message);
+            await PublishMessageAsync(MessageBrokerChannels.ClearTriggerData, MqttQualityOfServiceLevel.ExactlyOnce, message);
         }
 
         #endregion Data
@@ -179,39 +168,41 @@ namespace Planar.Job
             get { return _effectedRows; }
         }
 
-        public async Task IncreaseEffectedRowsAsync(int value = 1)
+        public void IncreaseEffectedRows(int value = 1)
         {
-            await _semaphoreSlim.WaitAsync(_context.CancellationToken);
-            try
+            lock (Locker)
             {
                 _effectedRows = (_effectedRows ?? 0) + value;
-                await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.IncreaseEffectedRows, value);
             }
-            finally
-            {
-                _semaphoreSlim.Release();
-            }
+
+            SetEffectedRows(_effectedRows ?? 0);
         }
 
-        public async Task SetEffectedRowsAsync(int value)
+        public void SetEffectedRows(int value)
         {
-            await _semaphoreSlim.WaitAsync(_context.CancellationToken);
-            try
+            if (_effectedRows == value) { return; }
+            lock (Locker)
             {
                 _effectedRows = value;
-                await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.SetEffectedRows, value);
+                if (
+                    (_counter > 1_000 && _counter <= 100_000 && _counter % 100 == 0) ||
+                    (_counter > 100_000 && _counter <= 1_000_000 && _counter % 1_000 == 0) ||
+                    (_counter > 1_000_000 && _counter <= 100_000_000 && _counter % 100_000 == 0) ||
+                    (_counter > 100_000_000 && _counter % 1_000_000 == 0)
+                    )
+                {
+                    EnqueueMessage(MessageBrokerChannels.SetEffectedRows, MqttQualityOfServiceLevel.AtLeastOnce, value);
+                }
             }
-            finally
-            {
-                _semaphoreSlim.Release();
-            }
+
+            Interlocked.Increment(ref _counter);
         }
 
         #endregion EffectedRows
 
         #region Inner
 
-        internal async Task ReportException(Exception ex)
+        internal void ReportException(Exception ex)
         {
             var text = GetExceptionText(ex);
             var innerEx = GetMostInnerException(ex);
@@ -223,7 +214,7 @@ namespace Planar.Job
                 MostInnerMessage = innerEx.Message,
             };
 
-            await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.ReportExceptionV2, dto);
+            EnqueueMessage(MessageBrokerChannels.ReportExceptionV2, MqttQualityOfServiceLevel.ExactlyOnce, dto);
         }
 
         private static Exception GetMostInnerException(Exception ex)
@@ -287,15 +278,21 @@ namespace Planar.Job
 
         #region Progress
 
-        public async Task UpdateProgressAsync(byte value)
+        public void UpdateProgress(byte value)
         {
-            await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.UpdateProgress, value);
+            if (_progress == value) { return; }
+
+            lock (Locker)
+            {
+                _progress = value;
+                EnqueueMessage(MessageBrokerChannels.UpdateProgress, MqttQualityOfServiceLevel.AtLeastOnce, value);
+            }
         }
 
-        public async Task UpdateProgressAsync(long current, long total)
+        public void UpdateProgress(long current, long total)
         {
             var value = CalcProgress(current, total);
-            await UpdateProgressAsync(value);
+            UpdateProgress(value);
         }
 
         private static byte CalcProgress(long current, long total)
@@ -311,18 +308,13 @@ namespace Planar.Job
 
         #region Monitor
 
-        public async Task RaiseCustomEventAsync(CustomMonitorEvents customMonitorEvents, string message)
+        public void RaiseCustomEvent(CustomMonitorEvents customMonitorEvents, string message)
         {
-            await _semaphoreSlim.WaitAsync(_context.CancellationToken);
-            try
+            lock (Locker)
             {
                 var number = ((int)customMonitorEvents) - 399;
                 var entity = new { Number = number, Message = message };
-                await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.MonitorCustomEvent, entity);
-            }
-            finally
-            {
-                _semaphoreSlim.Release();
+                EnqueueMessage(MessageBrokerChannels.MonitorCustomEvent, MqttQualityOfServiceLevel.ExactlyOnce, entity);
             }
         }
 
@@ -330,19 +322,14 @@ namespace Planar.Job
 
         #region InvokeJob
 
-#if NETSTANDARD2_0
-
-        public async Task InvokeJobAsync(string id, InvokeJobOptions options = null)
-#else
         public async Task InvokeJobAsync(string id, InvokeJobOptions? options = null)
-#endif
         {
             ValidateInvokeJobOptions(options);
-            await _semaphoreSlim.WaitAsync(_context.CancellationToken);
+            await _semaphoreSlim.WaitAsync(_jobCancelToken);
             try
             {
                 var entity = new { Id = id, Options = options };
-                await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.InvokeJob, entity);
+                await PublishMessageAsync(MessageBrokerChannels.InvokeJob, MqttQualityOfServiceLevel.ExactlyOnce, entity);
             }
             finally
             {
@@ -350,32 +337,18 @@ namespace Planar.Job
             }
         }
 
-#if NETSTANDARD2_0
-
-        public async Task QueueInvokeJobAsync(string id, DateTime dueDate, InvokeJobOptions options = null)
-#else
-        public async Task QueueInvokeJobAsync(string id, DateTime dueDate, InvokeJobOptions? options = null)
-#endif
+        public void QueueInvokeJob(string id, DateTime dueDate, InvokeJobOptions? options = null)
         {
             ValidateInvokeJobOptions(options);
-            await _semaphoreSlim.WaitAsync(_context.CancellationToken);
-            try
+
+            lock (Locker)
             {
                 var entity = new { Id = id, DueDate = dueDate, Options = options };
-                await MqttClient.PublishAsync(_context.FireInstanceId, MessageBrokerChannels.QueueInvokeJob, entity);
-            }
-            finally
-            {
-                _semaphoreSlim.Release();
+                EnqueueMessage(MessageBrokerChannels.QueueInvokeJob, MqttQualityOfServiceLevel.ExactlyOnce, entity);
             }
         }
 
-#if NETSTANDARD2_0
-
-        private static void ValidateInvokeJobOptions(InvokeJobOptions options)
-#else
         private static void ValidateInvokeJobOptions(InvokeJobOptions? options)
-#endif
         {
             if (options == null) { return; }
             if (options.MaxRetries.HasValue && !options.RetrySpan.HasValue)
@@ -390,5 +363,17 @@ namespace Planar.Job
         }
 
         #endregion InvokeJob
+
+        private async Task PublishMessageAsync(MessageBrokerChannels channel, MqttQualityOfServiceLevel qos, object? message)
+        {
+            if (!PlanarMqttClient.IsInitialized) { return; } // debug mode and unit tests
+            await PlanarMqttClient.Instance.PublishMessageAsync(_context.FireInstanceId, channel, qos, message);
+        }
+
+        private void EnqueueMessage(MessageBrokerChannels channel, MqttQualityOfServiceLevel qos, object? message)
+        {
+            if (!PlanarMqttClient.IsInitialized) { return; } // debug mode and unit tests
+            PlanarMqttClient.Instance.EnqueueMessage(_context.FireInstanceId, channel, qos, message);
+        }
     }
 }

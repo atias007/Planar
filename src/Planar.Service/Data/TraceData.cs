@@ -6,39 +6,40 @@ using Planar.Service.Model.DataObjects;
 using System;
 using System.Data;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Planar.Service.Data;
 
 public interface ITraceData : IBaseDataLayer
 {
-    Task<int> ClearTraceTable(int overDays, int batchSize);
+    Task<int> ClearTraceTable(int overDays, int batchSize, CancellationToken cancellationToken);
 
     Task<PagingResponse<LogDetails>> GetTrace(GetTraceRequest request);
 
     IQueryable<Trace> GetTrace(int key);
 
-    Task<TraceStatusDto?> GetTraceCounter(CounterRequest request);
+    Task<TraceStatusDto?> GetTraceCounter(CounterRequest request, CancellationToken cancellationToken);
 
     IQueryable<Trace> GetTraceData();
 
     Task<string?> GetTraceException(int id);
 
-    Task<PagingResponse<LogDetails>> GetTraceForReport(GetTraceRequest request);
+    Task<PagingResponse<LogDetails>> GetTraceForReport(GetTraceRequest request, CancellationToken cancellationToken);
 
     Task<string?> GetTraceProperties(int id);
 }
 
 public class TraceDataSqlServer(PlanarContext context) : BaseDataLayer(context), ITraceData
 {
-    public async Task<int> ClearTraceTable(int overDays, int batchSize)
+    public async Task<int> ClearTraceTable(int overDays, int batchSize, CancellationToken cancellationToken)
     {
         var referenceDate = DateTime.Now.Date.AddDays(-overDays);
         var result = await _context.Traces
             .Where(l => l.TimeStamp < referenceDate)
             .OrderBy(l => l.Id)
             .Take(batchSize)
-            .ExecuteDeleteAsync();
+            .ExecuteDeleteAsync(cancellationToken);
 
         return result;
     }
@@ -88,7 +89,7 @@ public class TraceDataSqlServer(PlanarContext context) : BaseDataLayer(context),
         return result;
     }
 
-    public async Task<TraceStatusDto?> GetTraceCounter(CounterRequest request)
+    public async Task<TraceStatusDto?> GetTraceCounter(CounterRequest request, CancellationToken cancellationToken)
     {
         var query = from trace in _context.Traces
                     where (!request.FromDate.HasValue || trace.TimeStamp > request.FromDate)
@@ -104,7 +105,7 @@ public class TraceDataSqlServer(PlanarContext context) : BaseDataLayer(context),
                         Trace = g.Count(x => x.Level == "Trace")
                     };
 
-        var result = await query.FirstOrDefaultAsync();
+        var result = await query.FirstOrDefaultAsync(cancellationToken);
         return result;
     }
 
@@ -124,7 +125,7 @@ public class TraceDataSqlServer(PlanarContext context) : BaseDataLayer(context),
         return result;
     }
 
-    public async Task<PagingResponse<LogDetails>> GetTraceForReport(GetTraceRequest request)
+    public async Task<PagingResponse<LogDetails>> GetTraceForReport(GetTraceRequest request, CancellationToken cancellationToken)
     {
         var levels = new string[] { nameof(LogLevel.Critical), nameof(LogLevel.Warning), nameof(LogLevel.Error), "Fatal" };
         var query = _context.Traces
@@ -153,7 +154,7 @@ public class TraceDataSqlServer(PlanarContext context) : BaseDataLayer(context),
                 TimeStamp = l.TimeStamp.ToLocalTime().DateTime
             });
 
-        var result = await final.ToPagingListAsync(request);
+        var result = await final.ToPagingListAsync(request, cancellationToken);
         return result;
     }
 
@@ -171,14 +172,14 @@ public class TraceDataSqlServer(PlanarContext context) : BaseDataLayer(context),
 
 public class TraceDataSqlite(PlanarTraceContext context) : BaseTraceDataLayer(context), ITraceData
 {
-    public async Task<int> ClearTraceTable(int overDays, int batchSize)
+    public async Task<int> ClearTraceTable(int overDays, int batchSize, CancellationToken cancellationToken)
     {
         var referenceDate = DateTime.Now.Date.AddDays(-overDays);
         var result = await _context.Traces
             .Where(l => l.TimeStamp < referenceDate)
             .OrderBy(l => l.Id)
             .Take(batchSize)
-            .ExecuteDeleteAsync();
+            .ExecuteDeleteAsync(cancellationToken);
 
         return result;
     }
@@ -239,7 +240,7 @@ public class TraceDataSqlite(PlanarTraceContext context) : BaseTraceDataLayer(co
         return result;
     }
 
-    public async Task<TraceStatusDto?> GetTraceCounter(CounterRequest request)
+    public async Task<TraceStatusDto?> GetTraceCounter(CounterRequest request, CancellationToken cancellationToken)
     {
         var query = from trace in _context.Traces
                     where (!request.FromDate.HasValue || trace.TimeStamp > request.FromDate)
@@ -255,7 +256,7 @@ public class TraceDataSqlite(PlanarTraceContext context) : BaseTraceDataLayer(co
                         Trace = g.Count(x => x.Level == "Trace")
                     };
 
-        var result = await query.OrderBy(q => q.Information).FirstOrDefaultAsync();
+        var result = await query.OrderBy(q => q.Information).FirstOrDefaultAsync(cancellationToken);
         return result;
     }
 
@@ -287,7 +288,7 @@ public class TraceDataSqlite(PlanarTraceContext context) : BaseTraceDataLayer(co
         return result;
     }
 
-    public async Task<PagingResponse<LogDetails>> GetTraceForReport(GetTraceRequest request)
+    public async Task<PagingResponse<LogDetails>> GetTraceForReport(GetTraceRequest request, CancellationToken cancellationToken)
     {
         var levels = new string[] { nameof(LogLevel.Critical), nameof(LogLevel.Warning), nameof(LogLevel.Error), "Fatal" };
         var query = _context.Traces
@@ -316,7 +317,7 @@ public class TraceDataSqlite(PlanarTraceContext context) : BaseTraceDataLayer(co
                 TimeStamp = l.TimeStamp.ToLocalTime().DateTime
             });
 
-        var result = await final.ToPagingListAsync(request);
+        var result = await final.ToPagingListAsync(request, cancellationToken);
         return result;
     }
 

@@ -1,6 +1,5 @@
 ﻿using Planar.API.Common.Entities;
 using Planar.Common;
-using Planar.Hooks.General;
 using Planar.Service.API.Helpers;
 using Planar.Service.Data;
 using Planar.Service.Exceptions;
@@ -8,12 +7,12 @@ using Planar.Service.General;
 using Planar.Service.MapperProfiles;
 using Planar.Service.Model;
 using Quartz;
-using Quartz.Impl.Matchers;
 using System;
 using System.Collections.Generic;
 using System.Data;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Planar.Service.API;
@@ -43,24 +42,24 @@ public class HistoryDomain(IServiceProvider serviceProvider) : BaseLazyBL<Histor
         return result;
     }
 
-    public async Task<PagingResponse<HistorySummary>> GetHistorySummary(GetSummaryRequest request)
+    public async Task<PagingResponse<HistorySummary>> GetHistorySummary(GetSummaryRequest request, CancellationToken cancellationToken)
     {
         request.SetPagingDefaults();
-        var data = await DataLayer.GetHistorySummary(request);
+        var data = await DataLayer.GetHistorySummary(request, cancellationToken);
         var items = data.Item1?.ToList() ?? [];
         var result = new PagingResponse<HistorySummary>(request, items, data.Item2);
 
         // fill author
         if (items.Count == 0) { return result; }
 
-        var scheduler = await GetScheduler();
-        var jobs = await scheduler.GetJobKeys(GroupMatcher<JobKey>.AnyGroup());
+        var scheduler = await GetScheduler(cancellationToken);
+        var jobs = await scheduler.GetJobKeys(GroupMatcher<JobKey>.AnyGroup(), cancellationToken);
         foreach (var item in items)
         {
             if (!string.IsNullOrWhiteSpace(item.Author)) { continue; }
             var key = jobs.FirstOrDefault(j => j.Name == item.JobName && j.Group == item.JobGroup);
             if (key == null) { continue; }
-            var job = await scheduler.GetJobDetail(key);
+            var job = await scheduler.GetJobDetail(key, cancellationToken);
             if (job == null) { continue; }
             item.Author = JobHelper.GetJobAuthor(job) ?? string.Empty;
         }
@@ -83,17 +82,17 @@ public class HistoryDomain(IServiceProvider serviceProvider) : BaseLazyBL<Histor
 
         if (log.Data?.Length > JobHistory.DataMaximumLength)
         {
-            log.Data = log.Data[0..JobHistory.DataMaximumLength] + $"\r\n…\r\n('data' property return only top {JobHistory.DataMaximumLength:N0} charecters)";
+            log.Data = log.Data[0..JobHistory.DataMaximumLength] + $"\r\n…\r\n('data' property return only top {JobHistory.DataMaximumLength:N0} characters)";
         }
 
         if (log.Exception?.Length > JobHistory.LogMaximumLength)
         {
-            log.Exception = log.Exception[0..JobHistory.LogMaximumLength] + $"\r\n…\r\n('exception' property return only top {JobHistory.LogMaximumLength:N0} charecters)";
+            log.Exception = log.Exception[0..JobHistory.LogMaximumLength] + $"\r\n…\r\n('exception' property return only top {JobHistory.LogMaximumLength:N0} characters)";
         }
 
         if (log.Log?.Length > JobHistory.LogMaximumLength)
         {
-            log.Log = log.Log[0..JobHistory.LogMaximumLength] + $"\r\n…\r\n('log' property return only top {JobHistory.LogMaximumLength:N0} charecters)";
+            log.Log = log.Log[0..JobHistory.LogMaximumLength] + $"\r\n…\r\n('log' property return only top {JobHistory.LogMaximumLength:N0} characters)";
         }
     }
 
@@ -198,7 +197,7 @@ public class HistoryDomain(IServiceProvider serviceProvider) : BaseLazyBL<Histor
         return result;
     }
 
-    public async Task<PagingResponse<JobLastRun>> GetLastHistoryCallForJob(GetLastHistoryCallForJobRequest request)
+    public async Task<PagingResponse<JobLastRun>> GetLastHistoryCallForJob(GetLastHistoryCallForJobRequest request, CancellationToken cancellationToken)
     {
         request.SetPagingDefaults();
         request.LastDays ??= 365;
@@ -206,7 +205,8 @@ public class HistoryDomain(IServiceProvider serviceProvider) : BaseLazyBL<Histor
         {
             request.JobId = await JobKeyHelper.GetJobId(request.JobId);
         }
-        var last = await DataLayer.GetLastHistoryCallForJob(request);
+
+        var last = await DataLayer.GetLastHistoryCallForJob(request, cancellationToken);
 
         var mapper = new JobLastRunMapper();
         var data = last.Data?.Select(mapper.MapJobLastRun).ToList() ?? [];

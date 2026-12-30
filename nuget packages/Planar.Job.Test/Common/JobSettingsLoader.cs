@@ -1,8 +1,8 @@
 ﻿using NetEscapades.Configuration.Yaml;
+using Planar.Common;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Planar.Common;
 
 namespace Planar.Job.Test
 {
@@ -15,6 +15,7 @@ namespace Planar.Job.Test
 
         public static Dictionary<string, string> LoadJobSettingsForUnitTest(Type type)
 #else
+
         public static Dictionary<string, string?> LoadJobSettingsForUnitTest(Type type)
 #endif
         {
@@ -42,6 +43,7 @@ namespace Planar.Job.Test
             var result = new Dictionary<string, string>();
 
 #else
+
         private static Dictionary<string, string?> LoadJobSettingsFiles(string path)
         {
             var result = new Dictionary<string, string?>();
@@ -67,6 +69,7 @@ namespace Planar.Job.Test
         {
             var dict = new Dictionary<string, string>();
 #else
+
         private static Dictionary<string, string?> ReadSettingsFile(string filename)
         {
             var dict = new Dictionary<string, string?>();

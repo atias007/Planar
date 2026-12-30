@@ -9,7 +9,6 @@ using Planar.Service.General;
 using Planar.Service.MapperProfiles;
 using Planar.Service.Model;
 using Quartz;
-using Quartz.Impl.Matchers;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -41,7 +40,7 @@ public class TriggerDomain(IServiceProvider serviceProvider) : BaseJobBL<Trigger
         try
         {
             var triggers = await BuildTriggers(info.Trigger);
-            await scheduler.ScheduleJob(info.JobDetails, triggers, true);
+            await scheduler.ScheduleJob(info.JobDetails, triggers, ScheduleJobOptions.Replacing);
             AuditTriggerSafe(info.TriggerKey, $"clear trigger data. {keyCount} key(s)");
         }
         finally
@@ -130,7 +129,7 @@ public class TriggerDomain(IServiceProvider serviceProvider) : BaseJobBL<Trigger
         try
         {
             var triggers = await BuildTriggers(info.Trigger);
-            await scheduler.ScheduleJob(info.JobDetails, triggers, true);
+            await scheduler.ScheduleJob(info.JobDetails, triggers, ScheduleJobOptions.Replacing);
             AuditTriggerSafe(info.TriggerKey, description, new { value = new_value });
         }
         finally
@@ -146,7 +145,8 @@ public class TriggerDomain(IServiceProvider serviceProvider) : BaseJobBL<Trigger
 
         ValidateDataKeyExists(info.Trigger, key, id);
 
-        var auditValue = PlanarConvert.ToString(info.Trigger.JobDataMap[key]);
+        info.Trigger.JobDataMap.TryGetValue(key, out object? value);
+        var auditValue = PlanarConvert.ToString(value);
         info.Trigger.JobDataMap.Remove(key);
 
         var pausedTriggers = await GetPausedTriggers(info.JobKey);
@@ -156,7 +156,7 @@ public class TriggerDomain(IServiceProvider serviceProvider) : BaseJobBL<Trigger
         try
         {
             var triggers = await BuildTriggers(info.Trigger);
-            await scheduler.ScheduleJob(info.JobDetails, triggers, true);
+            await scheduler.ScheduleJob(info.JobDetails, triggers, ScheduleJobOptions.Replacing);
             AuditTriggerSafe(info.TriggerKey, GetTriggerAuditDescription("remove", key), new { value = auditValue?.Trim() }, addTriggerInfo: true);
         }
         finally
@@ -284,7 +284,7 @@ public class TriggerDomain(IServiceProvider serviceProvider) : BaseJobBL<Trigger
     {
         var scheduler = await GetScheduler();
         var keys = await scheduler.GetTriggerKeys(GroupMatcher<TriggerKey>.AnyGroup());
-        var tasks = keys.Select(k => scheduler.GetTrigger(k)).ToList();
+        var tasks = keys.Select(k => scheduler.GetTrigger(k).AsTask()).ToList();
         var triggers = await Task.WhenAll(tasks);
         var triggersIds = triggers
             .Where(t => t != null)
@@ -304,7 +304,7 @@ public class TriggerDomain(IServiceProvider serviceProvider) : BaseJobBL<Trigger
         foreach (var k in pausedKeys)
         {
             if (TriggerHelper.IsSystemTriggerKey(k)) { continue; }
-            tasks.Add(scheduler.GetTrigger(k));
+            tasks.Add(scheduler.GetTrigger(k).AsTask());
         }
 
         await Task.WhenAll(tasks);
@@ -350,12 +350,16 @@ public class TriggerDomain(IServiceProvider serviceProvider) : BaseJobBL<Trigger
         if (cronTrigger.CronExpressionString == request.CronExpression) { return; }
 
         var sourceCron = cronTrigger.CronExpressionString;
-        cronTrigger.CronExpressionString = request.CronExpression;
+        var replacement = cronTrigger.GetTriggerBuilder()
+            .WithCronSchedule(request.CronExpression, x => x
+                .InTimeZone(cronTrigger.TimeZone)
+                .WithMisfireInstruction(cronTrigger.MisfireInstruction))
+            .Build();
 
         try
         {
             var scheduler = await GetScheduler();
-            await scheduler.RescheduleJob(trigger.Key, cronTrigger);
+            await scheduler.RescheduleJob(trigger.Key, replacement);
         }
         catch (Exception ex)
         {
@@ -377,12 +381,17 @@ public class TriggerDomain(IServiceProvider serviceProvider) : BaseJobBL<Trigger
         if (simpleTrigger.RepeatInterval == request.Interval) { return; }
 
         var sourceInterval = simpleTrigger.RepeatInterval;
-        simpleTrigger.RepeatInterval = request.Interval;
+        var replacement = simpleTrigger.GetTriggerBuilder()
+            .WithSimpleSchedule(x => x
+                .WithInterval(request.Interval)
+                .WithMisfireInstruction(simpleTrigger.MisfireInstruction)
+                .WithRepeatCount(simpleTrigger.RepeatCount))
+            .Build();
 
         try
         {
             var scheduler = await GetScheduler();
-            await scheduler.RescheduleJob(trigger.Key, simpleTrigger);
+            await scheduler.RescheduleJob(trigger.Key, replacement);
         }
         catch (Exception ex)
         {
@@ -417,7 +426,7 @@ public class TriggerDomain(IServiceProvider serviceProvider) : BaseJobBL<Trigger
         try
         {
             var triggers = await BuildTriggers(trigger);
-            await scheduler.ScheduleJob(jobDetails, triggers, true);
+            await scheduler.ScheduleJob(jobDetails, triggers, ScheduleJobOptions.Replacing);
         }
         finally
         {

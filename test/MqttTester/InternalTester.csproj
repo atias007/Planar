@@ -1,0 +1,95 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\nuget packages\Planar.Common\Argument.cs" Link="Argument.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\Attributes\IDataAttribute.cs" Link="IDataAttribute.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\Attributes\JobConfigAttribute.cs" Link="JobConfigAttribute.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\Attributes\JobDataAttribute.cs" Link="JobDataAttribute.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\Attributes\JobNameAttribute.cs" Link="JobNameAttribute.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\Attributes\MergedDataAttribute.cs" Link="MergedDataAttribute.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\Attributes\TriggerDataAttribute.cs" Link="TriggerDataAttribute.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\BaseJob.cs" Link="BaseJob.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\BaseJobFactory.cs" Link="BaseJobFactory.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\BaseJobStartPropertiesBuilder.cs" Link="BaseJobStartPropertiesBuilder.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\ConsoleLogger.cs" Link="ConsoleLogger.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\DataMapConvertor.cs" Link="DataMapConvertor.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\ExecuteHelper\ExecuteJobProperties.cs" Link="ExecuteJobProperties.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\ExecuteHelper\ExecuteJobPropertiesBuilder.cs" Link="ExecuteJobPropertiesBuilder.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\ExecuteHelper\ExecuteJobPropertiesBuilderException.cs" Link="ExecuteJobPropertiesBuilderException.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\ExecuteHelper\IExecuteJobProperties.cs" Link="IExecuteJobProperties.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\ExecuteHelper\IExecuteJobPropertiesBuilder.cs" Link="IExecuteJobPropertiesBuilder.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\Extensions.cs" Link="Extensions.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\Guards.cs" Link="Guards.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\IBaseJob.cs" Link="IBaseJob.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\IHostedJobProperties.cs" Link="IHostedJobProperties.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\InvokeJobOptions.cs" Link="InvokeJobOptions.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\JobBackMapper.cs" Link="JobBackMapper.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\JobExecutionContext\DataMapUtils.cs" Link="DataMapUtils.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\JobExecutionContext\General.cs" Link="General.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\JobExecutionContext\MockJobDetails.cs" Link="MockJobDetails.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\JobExecutionContext\MockJobExecutionContext.cs" Link="MockJobExecutionContext.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\JobExecutionContext\MockKey.cs" Link="MockKey.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\JobExecutionContext\MockTriggerDetails.cs" Link="MockTriggerDetails.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\JobMapper.cs" Link="JobMapper.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\JobSettingsLoader.cs" Link="JobSettingsLoader.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\LogEntity.cs" Link="LogEntity.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\MonitorEvents.cs" Link="MonitorEvents.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\PlanarConvert.cs" Link="PlanarConvert.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\PlanarJobAggregateException.cs" Link="PlanarJobAggregateException.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\ReflectionHelper.cs" Link="ReflectionHelper.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\YamlConfigurationFileParser.cs" Link="YamlConfigurationFileParser.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\YamlConfigurationFileParserPartial.cs" Link="YamlConfigurationFileParserPartial.cs" />
+    <Compile Include="..\..\src\Jobs\CommonJob\ExceptionDto.cs" Link="ExceptionDto.cs" />
+    <None Include="..\..\nuget packages\Planar.Common\MqttClient.cs" Link="MqttClient.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\MqttClientPartial.cs" Link="MqttClientPartial.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\MqttClientV2.cs" Link="MqttClientV2.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\MqttExtensions.cs" Link="MqttExtensions.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\PlanarJobCommon.cs" Link="PlanarJobCommon.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\PlanarJobDebugger.cs" Link="PlanarJobDebugger.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\PlanarJobException.cs" Link="PlanarJobException.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\PlanarJobStartProperties.cs" Link="PlanarJobStartProperties.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\PlanarLogger.cs" Link="PlanarLogger.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\RunningMode.cs" Link="RunningMode.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\TypeMappingConverter.cs" Link="TypeMappingConverter.cs" />
+    <Compile Include="..\..\nuget packages\Planar.Common\UnitTestResult.cs" Link="UnitTestResult.cs" />
+    <Compile Include="..\..\src\Jobs\CommonJob\JobExecutionContext\DataMap.cs" Link="DataMap.cs" />
+    <Compile Include="..\..\src\Jobs\CommonJob\JobExecutionContext\DataMapException.cs" Link="DataMapException.cs" />
+    <Compile Include="..\..\src\Jobs\CommonJob\JobExecutionContext\IDataMap.cs" Link="IDataMap.cs" />
+    <Compile Include="..\..\src\Jobs\CommonJob\JobExecutionContext\IJobDetail.cs" Link="IJobDetail.cs" />
+    <Compile Include="..\..\src\Jobs\CommonJob\JobExecutionContext\IJobExecutionContext.cs" Link="IJobExecutionContext.cs" />
+    <Compile Include="..\..\src\Jobs\CommonJob\JobExecutionContext\IKey.cs" Link="IKey.cs" />
+    <Compile Include="..\..\src\Jobs\CommonJob\JobExecutionContext\ITriggerDetail.cs" Link="ITriggerDetail.cs" />
+    <Compile Include="..\..\src\Jobs\CommonJob\JobExecutionContext\JobDetail.cs" Link="JobDetail.cs" />
+    <Compile Include="..\..\src\Jobs\CommonJob\JobExecutionContext\JobExecutionContext.cs" Link="JobExecutionContext.cs" />
+    <Compile Include="..\..\src\Jobs\CommonJob\JobExecutionContext\Key.cs" Link="Key.cs" />
+    <Compile Include="..\..\src\Jobs\CommonJob\JobExecutionContext\TriggerDetail.cs" Link="TriggerDetail.cs" />
+	  <Compile Include="..\..\src\Jobs\PlanarJob\MessageBrokerChannels.cs" Link="MessageBrokerChannels.cs" />
+	  <Compile Include="..\..\src\Jobs\PlanarJob\PlanarJobExecutionExceptionDto.cs" Link="PlanarJobExecutionExceptionDto.cs" />
+	  <Compile Include="..\..\src\Planar.CLI\CliGeneral\CliFormatPartial.cs" Link="CliFormatPartial.cs" />
+	  <Compile Include="..\..\src\Planar.Common\Consts.cs" Link="Consts.cs" />
+  </ItemGroup>
+	<ItemGroup>
+		<PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
+		<PackageReference Include="CloudNative.CloudEvents" Version="2.9.0" />
+		<PackageReference Include="CloudNative.CloudEvents.NewtonsoftJson" Version="2.9.0" />
+		<PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.16" />
+		<PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
+		<PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
+		<PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.16" />
+		<PackageReference Include="MQTTnet" Version="5.2.0.1603" />
+		<PackageReference Include="NetEscapades.Configuration.Yaml" Version="3.1.0" />
+		<PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+		<PackageReference Include="SonarAnalyzer.CSharp" Version="10.38.0.16364">
+			<PrivateAssets>all</PrivateAssets>
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+		</PackageReference>
+		<PackageReference Include="Spectre.Console" Version="0.57.2" />
+	</ItemGroup>
+</Project>

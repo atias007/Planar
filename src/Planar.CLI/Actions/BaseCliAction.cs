@@ -13,6 +13,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Net.Sockets;
 using System.Reflection;
 using System.Text;
@@ -105,10 +106,12 @@ public abstract class BaseCliAction
         }
 
         AnsiConsole.MarkupLine("[gray] > send apply request...[/]");
-        var restRequestAdd = new RestRequest($"{kind}/apply", Method.Post)
+        var restRequestApply = new RestRequest($"{kind}/apply", Method.Post)
             .AddStringBody(body, CliConsts.YamlContentType);
 
-        var resultApply = await RestProxy.Invoke<CliApplyResponse>(restRequestAdd, cancellationToken);
+        restRequestApply.Timeout = TimeSpan.FromSeconds(60);
+
+        var resultApply = await RestProxy.Invoke<CliApplyResponse>(restRequestApply, cancellationToken);
         var tables = CliTableExtensions.GetTable(resultApply.Data);
         return new CliActionResponse(resultApply, tables);
     }
@@ -379,6 +382,20 @@ public abstract class BaseCliAction
         {
             tuple.Item3.SetValue(entity, tsValue);
         }
+    }
+
+    protected static async Task<CliActionResponse> PrintStream(string path, bool isLogFormat, CancellationToken cancellationToken)
+    {
+        var response = await RestProxy.ExecuteStream(path, value =>
+        {
+            var log = isLogFormat ? CliFormat.GetLogMarkup(value) : value;
+            AnsiConsole.Markup(log ?? string.Empty);
+        }, cancellationToken);
+
+        if (response.IsSuccessStatusCode) { return CliActionResponse.Empty; }
+
+        var restResponse = await CliActionResponse.Convert(response);
+        return new CliActionResponse(restResponse);
     }
 
 #pragma warning disable S107 // Methods should not have too many parameters

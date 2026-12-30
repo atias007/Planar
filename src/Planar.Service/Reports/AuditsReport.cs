@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Planar.Service.Reports
@@ -14,10 +15,10 @@ namespace Planar.Service.Reports
     {
         public override string ReportName => "Audits";
 
-        public override async Task<string> Generate(DateScope dateScope)
+        public override async Task<string> Generate(DateScope dateScope, CancellationToken cancellationToken)
         {
-            var auditsTask = GetAudits(dateScope);
-            var auditsTable = GetAuditsTable(await auditsTask);
+            var auditsTask = await GetAudits(dateScope, cancellationToken);
+            var auditsTable = GetAuditsTable(auditsTask);
 
             var main = GetMainTemplate();
             main = ReplaceEnvironmentPlaceHolder(main);
@@ -38,7 +39,7 @@ namespace Planar.Service.Reports
             {
                 var rowTemplate = GetResource("audits_row");
                 rowTemplate = ReplacePlaceHolder(rowTemplate, "Id", item.Id.ToString());
-                rowTemplate = ReplacePlaceHolder(rowTemplate, "DateCreated", $"{item.DateCreated.ToShortDateString()} {item.DateCreated:HH:mm:ss}");
+                rowTemplate = ReplacePlaceHolder(rowTemplate, "DateCreated", $"{item.DateCreated:d} {item.DateCreated:HH:mm:ss}");
                 rowTemplate = ReplacePlaceHolder(rowTemplate, "JobId", item.JobId);
                 rowTemplate = ReplacePlaceHolder(rowTemplate, "JobKey", item.JobKey, encode: true);
                 rowTemplate = ReplacePlaceHolder(rowTemplate, "User", GetUser(item), encode: true);
@@ -61,11 +62,11 @@ namespace Planar.Service.Reports
             return $"{jobAudit.UserTitle} ({jobAudit.Username})";
         }
 
-        private async Task<IEnumerable<JobAuditDto>> GetAudits(DateScope dateScope)
+        private async Task<IEnumerable<JobAuditDto>> GetAudits(DateScope dateScope, CancellationToken cancellationToken)
         {
             using var scope = ServiceScope.CreateScope();
             var jobDomain = scope.ServiceProvider.GetRequiredService<JobDomain>();
-            var result = await jobDomain.GetAuditsForReport(dateScope);
+            var result = await jobDomain.GetAuditsForReport(dateScope, cancellationToken);
             return result;
         }
     }

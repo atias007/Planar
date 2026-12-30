@@ -3,19 +3,21 @@ using Grpc.Core;
 using Grpc.Net.Client;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Planar.API.Common.Entities;
 using Planar.Common;
 using Planar.Common.Exceptions;
 using Planar.Service.Data;
-using Planar.Service.Model;
-using Planar.Service.Model.DataObjects;
 using Polly;
 using Polly.Retry;
 using Quartz;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using System.Xml.Linq;
+using Twilio.Http;
+using ClusterNode = Planar.Service.Model.ClusterNode;
 
 namespace Planar.Service.General;
 
@@ -25,9 +27,9 @@ public class ClusterUtil(IServiceScopeFactory serviceScope, ILogger<ClusterUtil>
         Policy.Handle<RpcException>().
         WaitAndRetryAsync(3, i => TimeSpan.FromMilliseconds(100));
 
-    private static readonly RetryPolicy _retry =
-        Policy.Handle<RpcException>().
-        WaitAndRetry(3, i => TimeSpan.FromMilliseconds(100));
+    ////private static readonly RetryPolicy _retry =
+    ////    Policy.Handle<RpcException>().
+    ////    WaitAndRetry(3, i => TimeSpan.FromMilliseconds(100));
 
     private readonly ILogger<ClusterUtil> _logger = logger;
     private readonly SchedulerUtil _schedulerUtil = schedulerUtil;
@@ -51,12 +53,12 @@ public class ClusterUtil(IServiceScopeFactory serviceScope, ILogger<ClusterUtil>
         }
     }
 
-    public async Task<IEnumerable<ClusterNode>> GetAllNodes()
+    public async Task<IEnumerable<ClusterNode>> GetAllNodes(CancellationToken cancellationToken = default)
     {
         await using var scope = serviceScope.CreateAsyncScope();
         var dal = scope.ServiceProvider.GetRequiredService<IClusterData>();
         var tempNode = GetCurrentClusterNode();
-        var result = await dal.GetClusterNodes();
+        var result = await dal.GetClusterNodes(cancellationToken);
         var currentNode = result.Find(n => string.Equals(n.Server, tempNode.Server, StringComparison.CurrentCultureIgnoreCase) && n.Port == tempNode.Port);
         if (currentNode != null)
         {
@@ -66,9 +68,9 @@ public class ClusterUtil(IServiceScopeFactory serviceScope, ILogger<ClusterUtil>
         return result;
     }
 
-    public async Task ValidateJobFileExists(string filename)
+    public async Task ValidateJobFileExists(string filename, CancellationToken cancellationToken = default)
     {
-        var nodes = await GetAllNodes();
+        var nodes = await GetAllNodes(cancellationToken);
         foreach (var node in nodes)
         {
             if (node.IsCurrentNode) { continue; }
@@ -108,10 +110,31 @@ public class ClusterUtil(IServiceScopeFactory serviceScope, ILogger<ClusterUtil>
         }
     }
 
-    public async Task HealthCheckWithUpdate()
+    public async Task<IEnumerable<string>?> GetRunningLogHistory(string fireInstanceId)
     {
         var nodes = await GetAllNodes();
-        await RegisterCurrentNodeIfNotExists(nodes);
+        foreach (var node in nodes)
+        {
+            if (node.IsCurrentNode) { continue; }
+
+            try
+            {
+                var result = await _asyncRetry.ExecuteAsync(() => CallGetRunningLogHistory(node, fireInstanceId));
+                if (result != null) { return result; }
+            }
+            catch (RpcException ex)
+            {
+                _logger.LogError(ex, "fail to validate job folder exists at remote cluster node {Server}:{Port}", node.Server, node.ClusterPort);
+            }
+        }
+
+        return null;
+    }
+
+    public async Task HealthCheckWithUpdate(CancellationToken cancellationToken = default)
+    {
+        var nodes = await GetAllNodes(cancellationToken);
+        await RegisterCurrentNodeIfNotExists(nodes, cancellationToken);
 
         foreach (var node in nodes)
         {
@@ -299,98 +322,22 @@ public class ClusterUtil(IServiceScopeFactory serviceScope, ILogger<ClusterUtil>
         }
     }
 
-    public async Task<bool> IsJobRunning(JobKey jobKey)
+    public async Task<IAsyncStreamReader<GetRunningJobsLogReply>?> GetRunningLogSse(string instanceId)
     {
-        var rcpJobKey = new RpcJobKey { Group = jobKey.Group, Name = jobKey.Name };
-
         var nodes = await GetAllNodes();
+
         foreach (var node in nodes)
         {
             if (node.IsCurrentNode) { continue; }
 
             try
             {
-                var result = await _asyncRetry.ExecuteAsync(() => CallIsJobRunningService(rcpJobKey, node));
-
-                if (result) { return result; }
+                var reader = CallGetRunningLogSse(node, instanceId);
+                return reader;
             }
             catch (RpcException ex)
             {
-                _logger.LogError(ex, "fail to check if job is running at remote cluster node {Server}:{Port}", node.Server, node.ClusterPort);
-            }
-        }
-
-        return false;
-    }
-
-    public async Task<bool> IsTriggerRunning(TriggerKey triggerKey)
-    {
-        var rcpJobKey = new RpcJobKey { Group = triggerKey.Group, Name = triggerKey.Name };
-
-        var nodes = await GetAllNodes();
-        foreach (var node in nodes)
-        {
-            if (node.IsCurrentNode) { continue; }
-
-            try
-            {
-                var result = await _asyncRetry.ExecuteAsync(() => CallIsTriggerRunningService(rcpJobKey, node));
-
-                if (result) { return result; }
-            }
-            catch (RpcException ex)
-            {
-                _logger.LogError(ex, "fail to check if trigger is running at remote cluster node {Server}:{Port}", node.Server, node.ClusterPort);
-            }
-        }
-
-        return false;
-    }
-
-    public async Task<RunningJobDetails?> GetRunningJob(string instanceId)
-    {
-        var nodes = await GetAllNodes();
-        foreach (var node in nodes)
-        {
-            if (node.IsCurrentNode) { continue; }
-
-            try
-            {
-                var job = await _asyncRetry.ExecuteAsync(() => CallGetRunningJob(node, instanceId));
-
-                if (job != null)
-                {
-                    return job;
-                }
-            }
-            catch (RpcException ex)
-            {
-                _logger.LogError(ex, "fail to get running job {InstanceId} at remote cluster node {Server}:{Port}", instanceId, node.Server, node.ClusterPort);
-            }
-        }
-
-        return null;
-    }
-
-    public async Task<RunningJobData?> GetRunningData(string instanceId)
-    {
-        var nodes = await GetAllNodes();
-        foreach (var node in nodes)
-        {
-            if (node.IsCurrentNode) { continue; }
-
-            try
-            {
-                var job = await _asyncRetry.ExecuteAsync(() => CallGetRunningData(node, instanceId));
-
-                if (job != null)
-                {
-                    return job;
-                }
-            }
-            catch (RpcException ex)
-            {
-                _logger.LogError(ex, "fail to get running fire instance id {InstanceId} data at remote cluster node {Server}:{Port}", instanceId, node.Server, node.ClusterPort);
+                _logger.LogError(ex, "fail to get running logs sse for fire instance id {InstanceId} data at remote cluster node {Server}:{Port}", instanceId, node.Server, node.ClusterPort);
             }
         }
 
@@ -407,8 +354,8 @@ public class ClusterUtil(IServiceScopeFactory serviceScope, ILogger<ClusterUtil>
 
             try
             {
-                var reader = _retry.Execute(() => CallGetRunningLogs(node, instanceId));
-                return reader;
+                var reader = CallGetRunningLogs(node, instanceId);
+                if (reader != null) { return reader; }
             }
             catch (RpcException ex)
             {
@@ -419,95 +366,26 @@ public class ClusterUtil(IServiceScopeFactory serviceScope, ILogger<ClusterUtil>
         return null;
     }
 
-    public async Task<bool> IsRunningInstanceExist(string instanceId)
+    public async Task<IAsyncStreamReader<GetRunningJobsLogReply>?> GetRunningException(string instanceId)
     {
         var nodes = await GetAllNodes();
+
         foreach (var node in nodes)
         {
             if (node.IsCurrentNode) { continue; }
 
             try
             {
-                var exists = await _asyncRetry.ExecuteAsync(() => CallIsRunningInstanceExist(node, instanceId));
-
-                if (exists) { return true; }
+                var reader = CallGetRunningException(node, instanceId);
+                if (reader != null) { return reader; }
             }
             catch (RpcException ex)
             {
-                _logger.LogError(ex, "fail to check if job is {InstanceId} running at remote cluster node {Server}:{Port}", instanceId, node.Server, node.ClusterPort);
+                _logger.LogError(ex, "fail to get running exceptions for fire instance id {InstanceId} data at remote cluster node {Server}:{Port}", instanceId, node.Server, node.ClusterPort);
             }
         }
 
-        return false;
-    }
-
-    public async Task<bool> StopRunningJob(string instanceId)
-    {
-        var nodes = await GetAllNodes();
-        foreach (var node in nodes)
-        {
-            if (node.IsCurrentNode) { continue; }
-
-            try
-            {
-                var isCanceled = await _asyncRetry.ExecuteAsync(() => CallCancelRunningJob(node, instanceId));
-
-                if (isCanceled) { return true; }
-            }
-            catch (RpcException ex)
-            {
-                _logger.LogError(ex, "fail to stop running instance {InstanceId} at remote cluster node {Server}:{Port}", instanceId, node.Server, node.ClusterPort);
-            }
-        }
-
-        return false;
-    }
-
-    public async Task<List<RunningJobDetails>> GetRunningJobs()
-    {
-        var result = new List<RunningJobDetails>();
-        var nodes = await GetAllNodes();
-        foreach (var node in nodes)
-        {
-            if (node.IsCurrentNode) { continue; }
-
-            try
-            {
-                var jobs = await _asyncRetry.ExecuteAsync(() => CallGetRunningJobs(node));
-
-                result.AddRange(jobs);
-            }
-            catch (RpcException ex)
-            {
-                _logger.LogError(ex, "fail to get all running jobs at remote cluster node {Server}:{Port}", node.Server, node.ClusterPort);
-            }
-        }
-
-        return result;
-    }
-
-    public async Task<List<PersistanceRunningJobsInfo>> GetPersistanceRunningJobsInfo()
-    {
-        var result = new List<PersistanceRunningJobsInfo>();
-        var nodes = await GetAllNodes();
-        foreach (var node in nodes)
-        {
-            if (node.IsCurrentNode) { continue; }
-
-            try
-            {
-                var items = await _asyncRetry.ExecuteAsync(() => CallGetPersistanceRunningJobInfo(node));
-
-                var mapItems = items.RunningJobs.Select(i => PersistanceRunningJobsInfo.Parse(i));
-                result.AddRange(mapItems);
-            }
-            catch (RpcException ex)
-            {
-                _logger.LogError(ex, "fail to get persistance running jobs info at remote cluster node {Server}:{Port}", node.Server, node.ClusterPort);
-            }
-        }
-
-        return result;
+        return null;
     }
 
     private static PlanarCluster.PlanarClusterClient GetClient(ClusterNode node)
@@ -584,159 +462,82 @@ public class ClusterUtil(IServiceScopeFactory serviceScope, ILogger<ClusterUtil>
         await client.ConfigFlushAsync(new Empty(), deadline: GrpcDeadLine);
     }
 
-    private static async Task<bool> CallIsJobRunningService(RpcJobKey jobKey, ClusterNode node)
-    {
-        var client = GetClient(node);
-        var result = await client.IsJobRunningAsync(jobKey, deadline: GrpcDeadLine);
-        return result.IsRunning;
-    }
-
-    private static async Task<bool> CallIsTriggerRunningService(RpcJobKey jobKey, ClusterNode node)
-    {
-        var client = GetClient(node);
-        var result = await client.IsTriggerRunningAsync(jobKey, deadline: GrpcDeadLine);
-        return result.IsRunning;
-    }
-
-    private static IAsyncStreamReader<GetRunningJobsLogReply> CallGetRunningLogs(ClusterNode node, string instanceId)
+    private static IAsyncStreamReader<GetRunningJobsLogReply> CallGetRunningLogSse(ClusterNode node, string instanceId)
     {
         var client = GetClient(node);
         var request = new GetRunningJobRequest { InstanceId = instanceId };
-
-        var stream = client.GetRunningLog(request, deadline: GrpcDeadLine);
+        var stream = client.GetRunningLogSse(request, deadline: GrpcDeadLine);
         return stream.ResponseStream;
     }
 
-    private static async Task<List<RunningJobDetails>> CallGetRunningJobs(ClusterNode node)
-    {
-        var client = GetClient(node);
-        var result = await client.GetRunningJobsAsync(new Empty(), deadline: GrpcDeadLine);
-
-        var response = new List<RunningJobDetails>();
-        foreach (var job in result.Jobs)
-        {
-            var entity = MapRunningJob(job);
-            response.Add(entity);
-        }
-
-        return response;
-    }
-
-    private static async Task<RunningJobDetails?> CallGetRunningJob(ClusterNode node, string instanceId)
+    private static async Task<IEnumerable<string>?> CallGetRunningLogHistory(ClusterNode node, string instanceId)
     {
         var client = GetClient(node);
         var request = new GetRunningJobRequest { InstanceId = instanceId };
-        var result = await client.GetRunningJobAsync(request, deadline: GrpcDeadLine);
+        var reply = client.GetRunningLogHistoryAsync(request, deadline: GrpcDeadLine);
+        var response = await reply.ResponseAsync;
+        var status = reply.GetStatus();
 
-        if (result.IsEmpty)
+        if (status.StatusCode == StatusCode.OK)
         {
             return null;
         }
 
-        var response = MapRunningJob(result);
-        return response;
+        var logs = response.Logs.Select(l => l.Text);
+        return logs;
     }
 
-    private static async Task<RunningJobData?> CallGetRunningData(ClusterNode node, string instanceId)
+    private static IAsyncStreamReader<GetRunningJobsLogReply>? CallGetRunningLogs(ClusterNode node, string instanceId)
     {
         var client = GetClient(node);
         var request = new GetRunningJobRequest { InstanceId = instanceId };
-        var result = await client.GetRunningDataAsync(request, deadline: GrpcDeadLine);
-
-        if (result.IsEmpty)
+        var stream = client.GetRunningLog(request, deadline: GrpcDeadLine);
+        var status = stream.GetStatus();
+        if (status.StatusCode == StatusCode.NotFound)
         {
             return null;
         }
 
-        var response = new RunningJobData
-        {
-            Log = string.IsNullOrEmpty(result.Log) ? null : result.Log,
-            Exceptions = string.IsNullOrEmpty(result.Exceptions) ? null : result.Exceptions,
-            ExceptionsCount = result.ExceptionsCount
-        };
-
-        return response;
+        return stream.ResponseStream;
     }
 
-    private static async Task<bool> CallIsRunningInstanceExist(ClusterNode node, string instanceId)
+    private static IAsyncStreamReader<GetRunningJobsLogReply>? CallGetRunningException(ClusterNode node, string instanceId)
     {
         var client = GetClient(node);
         var request = new GetRunningJobRequest { InstanceId = instanceId };
-        var result = await client.IsRunningInstanceExistAsync(request, deadline: GrpcDeadLine);
-        return result.Exists;
-    }
 
-    private static async Task<bool> CallCancelRunningJob(ClusterNode node, string instanceId)
-    {
-        var client = GetClient(node);
-        var request = new GetRunningJobRequest { InstanceId = instanceId };
-        var result = await client.CancelRunningJobAsync(request, deadline: GrpcDeadLine);
-        return result.IsCanceled;
-    }
-
-    private static async Task<PersistanceRunningJobInfoReply> CallGetPersistanceRunningJobInfo(ClusterNode node)
-    {
-        var client = GetClient(node);
-        var result = await client.GetPersistanceRunningJobInfoAsync(new Empty(), deadline: GrpcDeadLine);
-        return result;
-    }
-
-    private static RunningJobDetails MapRunningJob(RunningJobReply reply)
-    {
-        var result = new RunningJobDetails
+        var stream = client.GetRunningException(request, deadline: GrpcDeadLine);
+        var status = stream.GetStatus();
+        if (status.StatusCode == StatusCode.NotFound)
         {
-            DataMap = [],
-            Description = reply.Description,
-            EffectedRows = reply.EffectedRows == -1 ? null : reply.EffectedRows,
-            FireInstanceId = reply.FireInstanceId,
-            FireTime = ConvertTimeStamp2(reply.FireTime),
-            Group = reply.Group,
-            Id = reply.Id,
-            Name = reply.Name,
-            NextFireTime = ConvertTimeStamp(reply.NextFireTime),
-            PreviousFireTime = ConvertTimeStamp(reply.PreviousFireTime),
-            Progress = reply.Progress,
-            RefireCount = reply.RefireCount,
-            RunTime = reply.RunTime.ToTimeSpan(),
-            ScheduledFireTime = ConvertTimeStamp(reply.ScheduledFireTime),
-            TriggerGroup = reply.TriggerGroup,
-            TriggerId = reply.TriggerId,
-            TriggerName = reply.TriggerName,
-            ExceptionsCount = reply.ExceptionsCount,
-            EstimatedEndTime = reply.EstimatedEndTime?.ToTimeSpan(),
-            JobType = reply.JobType
-        };
-
-        foreach (var item in reply.DataMap)
-        {
-            result.DataMap.Add(item.Key, item.Value);
+            return null;
         }
 
-        return result;
+        return stream.ResponseStream;
     }
 
-    private static DateTime? ConvertTimeStamp(Timestamp stamp)
+    ////private static DateTime? ConvertTimeStamp(Timestamp stamp)
+    ////{
+    ////    if (stamp == null) { return null; }
+
+    ////    var result = stamp.ToDateTimeOffset().DateTime;
+    ////    if (result == default) { return null; }
+
+    ////    return result;
+    ////}
+
+    ////private static DateTime ConvertTimeStamp2(Timestamp stamp)
+    ////{
+    ////    if (stamp == null) { return default; }
+
+    ////    var result = stamp.ToDateTimeOffset().DateTime;
+
+    ////    return result;
+    ////}
+
+    private async Task RegisterCurrentNodeIfNotExists(IEnumerable<ClusterNode> allNodes, CancellationToken cancellationToken)
     {
-        if (stamp == null) { return null; }
-
-        var result = stamp.ToDateTimeOffset().DateTime;
-        if (result == default) { return null; }
-
-        return result;
-    }
-
-    private static DateTime ConvertTimeStamp2(Timestamp stamp)
-    {
-        if (stamp == null) { return default; }
-
-        var result = stamp.ToDateTimeOffset().DateTime;
-
-        return result;
-    }
-
-    private async Task RegisterCurrentNodeIfNotExists(IEnumerable<ClusterNode> allNodes)
-    {
-        if (!allNodes.Any(n => n.IsCurrentNode) && await _schedulerUtil.IsHealthyAsync())
+        if (!allNodes.Any(n => n.IsCurrentNode) && await _schedulerUtil.IsHealthyAsync(cancellationToken))
         {
             var currentNode = new ClusterNode
             {
@@ -744,7 +545,7 @@ public class ClusterUtil(IServiceScopeFactory serviceScope, ILogger<ClusterUtil>
                 Port = AppSettings.General.ApiPort,
                 ClusterPort = AppSettings.Cluster.Port,
                 JoinDate = DateTime.Now,
-                InstanceId = await _schedulerUtil.SchedulerInstanceId(),
+                InstanceId = await _schedulerUtil.SchedulerInstanceId(cancellationToken),
                 HealthCheckDate = DateTime.Now,
             };
 

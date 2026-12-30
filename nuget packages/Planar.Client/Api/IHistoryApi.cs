@@ -1,5 +1,6 @@
 ﻿using Planar.Client.Entities;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -67,42 +68,42 @@ namespace Planar.Client
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
-        Task<Stream> GetDataAsync(long id, CancellationToken cancellationToken = default);
+        Task<IAsyncEnumerable<string>> GetDataAsync(long id, CancellationToken cancellationToken = default);
 
         /// <summary>
         ///
         /// </summary>
         /// <param name="instanceId"></param>
         /// <returns></returns>
-        Task<Stream> GetDataAsync(string instanceId, CancellationToken cancellationToken = default);
+        Task<IAsyncEnumerable<string>> GetDataAsync(string instanceId, CancellationToken cancellationToken = default);
 
         /// <summary>
         ///
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
-        Task<Stream> GetLogAsync(long id, CancellationToken cancellationToken = default);
+        Task<IAsyncEnumerable<string>> GetLogAsync(long id, CancellationToken cancellationToken = default);
 
         /// <summary>
         ///
         /// </summary>
         /// <param name="instanceId"></param>
         /// <returns></returns>
-        Task<Stream> GetLogAsync(string instanceId, CancellationToken cancellationToken = default);
+        Task<IAsyncEnumerable<string>> GetLogAsync(string instanceId, CancellationToken cancellationToken = default);
 
         /// <summary>
         ///
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
-        Task<Stream> GetExceptionAsync(long id, CancellationToken cancellationToken = default);
+        Task<IAsyncEnumerable<string>> GetExceptionAsync(long id, CancellationToken cancellationToken = default);
 
         /// <summary>
         ///
         /// </summary>
         /// <param name="instanceId"></param>
         /// <returns></returns>
-        Task<Stream> GetExceptionAsync(string instanceId, CancellationToken cancellationToken = default);
+        Task<IAsyncEnumerable<string>> GetExceptionAsync(string instanceId, CancellationToken cancellationToken = default);
 
 #if NETSTANDARD2_0
 

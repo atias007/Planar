@@ -13,9 +13,10 @@ namespace HelloWorldWithData
 
         public override void Configure(IConfigurationBuilder configurationBuilder, IJobExecutionContext context)
         {
+            Version = new Version(1, 8, 4);
         }
 
-        public override async Task ExecuteJob(IJobExecutionContext context)
+        public override async ValueTask ExecuteJob(IJobExecutionContext context, CancellationToken cancellationToken = default)
         {
             if (DurationSeconds == 0) { DurationSeconds = 5; }
             Logger.LogInformation("Start execute job: {Name}", context.JobDetails.Key.Name);
@@ -29,13 +30,13 @@ namespace HelloWorldWithData
 
             var delay = isSpeed ? 500 : 1000;
 
-            await SetEffectedRowsAsync(0);
+            SetEffectedRows(0);
             for (int i = 0; i < DurationSeconds; i++)
             {
                 Logger.LogInformation("Hello world with data: step {Iteration}", i);
-                await Task.Delay(delay);
-                await UpdateProgressAsync(i + 1, DurationSeconds);
-                await IncreaseEffectedRowsAsync();
+                await Task.Delay(delay, cancellationToken);
+                UpdateProgress(i + 1, DurationSeconds);
+                IncreaseEffectedRows();
             }
 
             DurationSeconds++;

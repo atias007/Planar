@@ -80,7 +80,7 @@ namespace Planar.Common
             var parser = new Parser(new StringReader(yamlText));
             while (parser.MoveNext())
                 if (parser.Current is DocumentStart ds)
-                    startLines.Add((int)ds.Start.Line);
+                    startLines.Add(Convert.ToInt32(ds.Start.Line));
 
             // 2. slice the original text on those boundaries
             var lines = yamlText.Split('\n');
@@ -118,8 +118,8 @@ namespace Planar.Common
 
         public static string ReplaceLineEndings(this string text, string replacementText)
         {
-            if (text == null) throw new ArgumentNullException(nameof(text));
-            if (replacementText == null) throw new ArgumentNullException(nameof(replacementText));
+            ArgumentNullException.ThrowIfNull(text);
+            ArgumentNullException.ThrowIfNull(replacementText);
 
             int first = IndexOfNewLineChar(text, 0);
             if (first < 0)

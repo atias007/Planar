@@ -11,7 +11,7 @@ internal class Job : BaseJob
     {
     }
 
-    public override Task ExecuteJob(IJobExecutionContext context)
+    public override ValueTask ExecuteJob(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         var args = new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
         args.ToList().ForEach(async i =>
@@ -19,9 +19,9 @@ internal class Job : BaseJob
             await Task.Delay(i * 1_000);
         });
 
-        Environment.Exit(-1);   
+        Environment.Exit(-1);
 
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     public override void RegisterServices(IConfiguration configuration, IServiceCollection services, IJobExecutionContext context)

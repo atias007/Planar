@@ -17,22 +17,14 @@ namespace Planar.Job
 
     public static partial class PlanarJob
     {
-#if NETSTANDARD2_0
-        internal static RabbitMqJobStartProperties Properties { get; set; }
-        private static RabbitMqFactory _rabbitMqFactory;
-        private static ILogger _logger;
-
-#else
         internal static RabbitMqJobStartProperties Properties { get; set; } = null!;
         private static RabbitMqFactory? _rabbitMqFactory;
         private static ILogger? _logger;
-
-#endif
         public static PlanarJobDebugger Debugger => PlanarJobCommon.Debugger;
 
         public async static Task StartAsync(RabbitMqJobStartProperties properties)
         {
-            if (properties == null) { throw new ArgumentNullException(nameof(properties)); }
+            ArgumentNullException.ThrowIfNull(properties);
             PlanarJobCommon.Properties = properties;
 
             Console.OutputEncoding = Encoding.UTF8;
@@ -52,6 +44,7 @@ namespace Planar.Job
             catch (Exception ex)
             {
                 _logger.LogCritical(ex, "Fail to start rabbitmq planar hosted job");
+                await Task.Delay(5_000);
             }
             finally
             {
@@ -127,17 +120,12 @@ namespace Planar.Job
 
         private static async Task ProcessCancelAsync(BasicDeliverEventArgs eventArgs)
         {
-            string fid = string.Empty;
-#if NETSTANDARD2_0
-            JobInstanceInfo jobInstanceInfo = null;
-#else
-            JobInstanceInfo? jobInstanceInfo = null;
-#endif
+            var fid = string.Empty;
 
             try
             {
                 fid = GetFireInstanceIdHeader(eventArgs);
-                if (!PlanarHostedJobCommon.TryGetInstanceInfo(fid, out jobInstanceInfo)) { return; }
+                if (!PlanarHostedJobCommon.TryGetInstanceInfo(fid, out var jobInstanceInfo) || jobInstanceInfo == null) { return; }
 
                 jobInstanceInfo.Cancel();
                 _logger?.LogInformation("Job with FireInstanceId {FireInstanceId} has been cancelled", fid);
@@ -179,7 +167,7 @@ namespace Planar.Job
             }
         }
 
-        private static string SafeGetHeader(BasicDeliverEventArgs eventArgs, string name)
+        private static string? SafeGetHeader(BasicDeliverEventArgs eventArgs, string name)
         {
             try
             {
@@ -193,7 +181,7 @@ namespace Planar.Job
 
         private static string GetFireInstanceIdHeader(BasicDeliverEventArgs eventArgs)
         {
-            return GetHeader(eventArgs, "FireInstanceId");
+            return GetHeader(eventArgs, "FireInstanceId") ?? string.Empty;
         }
 
         private static bool IsEncrypted(BasicDeliverEventArgs eventArgs)
@@ -201,13 +189,9 @@ namespace Planar.Job
             return string.Equals(GetHeader(eventArgs, "Encrypted", mandatory: false), bool.TrueString, StringComparison.OrdinalIgnoreCase);
         }
 
-        private static string GetHeader(BasicDeliverEventArgs eventArgs, string name, bool mandatory = true)
+        private static string? GetHeader(BasicDeliverEventArgs eventArgs, string name, bool mandatory = true)
         {
-#if NETSTANDARD2_0
-            object headerValueObj = null;
-#else
             object? headerValueObj = null;
-#endif
             eventArgs.BasicProperties.Headers?.TryGetValue(name, out headerValueObj);
             if (headerValueObj is byte[] bytes)
             {

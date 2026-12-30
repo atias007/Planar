@@ -14,9 +14,9 @@ namespace TestAggEx
         {
         }
 
-        public async override Task ExecuteJob(IJobExecutionContext context)
-        {
-            await SetEffectedRowsAsync(0);
+		public override async ValueTask ExecuteJob(IJobExecutionContext context, CancellationToken cancellationToken = default)
+		{
+            SetEffectedRows(0);
             for (int i = 0; i < 6; i++)
             {
                 Thread.Sleep(1000);
@@ -29,15 +29,15 @@ namespace TestAggEx
 
                     Logger.LogInformation("This is loop no. {Index}", i);
 
-                    await IncreaseEffectedRowsAsync();
+                    IncreaseEffectedRows();
                 }
                 catch (Exception ex)
                 {
-                    await AddAggregateExceptionAsync(ex);
+                    AddAggregateException(ex);
                 }
                 finally
                 {
-                    await UpdateProgressAsync(i + 1, 10);
+                    UpdateProgress(i + 1, 10);
                 }
             }
 

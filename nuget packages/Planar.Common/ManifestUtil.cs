@@ -39,15 +39,21 @@ namespace Planar.Job
                 Password = properties.PlanarApiPassword
             };
 
+            Console.WriteLine($">> Logging in to Planar server at {loginData.Host}:{loginData.Port}");
             var login = await proxy.Login(loginData, cancellationToken);
             if (!login.IsSuccess && login.StatusCode != System.Net.HttpStatusCode.Conflict)
             {
                 throw new PlanarJobException($"Login to Planar api failed with status code: {login.StatusCode}");
             }
 
+            var role = login.Data?.Role ?? "unknown";
+            Console.WriteLine($">> Login successful. Role: {role}");
+
             var request = new RestRequest("service/apply", HttpMethod.Post)
                 .SetTimeoutSeconds(30)
                 .AddYamlStringBody(body);
+
+            Console.WriteLine($">> Applying {properties.Manifests.Count()} manifests to Planar api at {loginData.Host}:{loginData.Port}");
 
             var response = await proxy.InvokeAsync<ApplyResponse>(request, cancellationToken);
             if (!response.IsSuccess)

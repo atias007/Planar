@@ -55,6 +55,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HttpJob", "HttpJob\HttpJob.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Planar.Job.Http", "..\nuget packages\Planar.Job.Http\Planar.Job.Http.csproj", "{5BB7F91C-5FC7-0758-A9D6-851ABD8AD622}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "MqttTester", "MqttTester", "{05B37149-8034-4BEE-B99C-424FD300EBBE}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InternalTester", "MqttTester\InternalTester.csproj", "{F1DA3BDB-7503-4C23-A3BE-A107868B807F}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -157,6 +161,10 @@ Global
 		{5BB7F91C-5FC7-0758-A9D6-851ABD8AD622}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{5BB7F91C-5FC7-0758-A9D6-851ABD8AD622}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{5BB7F91C-5FC7-0758-A9D6-851ABD8AD622}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F1DA3BDB-7503-4C23-A3BE-A107868B807F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F1DA3BDB-7503-4C23-A3BE-A107868B807F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F1DA3BDB-7503-4C23-A3BE-A107868B807F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F1DA3BDB-7503-4C23-A3BE-A107868B807F}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -167,6 +175,7 @@ Global
 		{3B40E135-B283-4F88-B272-6AEB109F0BDC} = {5BE60344-B453-4860-9316-1A9E1D4CC1F4}
 		{47641C88-AE2C-FE57-ED3F-8DFAACBDA8CC} = {33BBD853-2616-4EFF-A553-FC4CDC022BF9}
 		{5BB7F91C-5FC7-0758-A9D6-851ABD8AD622} = {33BBD853-2616-4EFF-A553-FC4CDC022BF9}
+		{F1DA3BDB-7503-4C23-A3BE-A107868B807F} = {05B37149-8034-4BEE-B99C-424FD300EBBE}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {F30257B7-435D-473B-9997-2AA3DF5E7D03}

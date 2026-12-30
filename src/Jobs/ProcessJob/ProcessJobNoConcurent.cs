@@ -11,7 +11,8 @@ namespace Planar;
 public class ProcessJobNoConcurrent(
     ILogger<ProcessJobNoConcurrent> logger,
     IJobPropertyDataLayer dataLayer,
+    IJobHistoryPersistenceDataLayer historyDal,
     JobMonitorUtil jobMonitorUtil,
-    IClusterUtil clusterUtil) : ProcessJob(logger, dataLayer, jobMonitorUtil, clusterUtil)
+    IClusterUtil clusterUtil) : ProcessJob(logger, dataLayer, historyDal, jobMonitorUtil, clusterUtil)
 {
 }

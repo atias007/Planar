@@ -117,13 +117,6 @@ namespace Planar.Client
         Task<RunningJobDetails> GetRunningAsync(string instanceId, CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Get Running Job Data
-        /// </summary>
-        /// <param name="instanceId"></param>
-        /// <returns>RunningJobData</returns>
-        Task<RunningJobData> GetRunningDataAsync(string instanceId, CancellationToken cancellationToken = default);
-
-        /// <summary>
         /// Cancel Running Job
         /// </summary>
         /// <param name="fireInstanceId">Fire instance id</param>

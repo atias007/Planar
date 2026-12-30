@@ -16,7 +16,7 @@ namespace Planar.Job
 {
     public static class PlanarJobCommon
     {
-        private readonly static CancellationTokenSource _mainCancellationTokenSource = new CancellationTokenSource();
+        private readonly static CancellationTokenSource _mainCancellationTokenSource = new();
         internal static CancellationToken MainCancellationToken => _mainCancellationTokenSource.Token;
 
 #if NETSTANDARD2_0
@@ -26,11 +26,10 @@ namespace Planar.Job
 #endif
 
         internal static PlanarJobDebugger Debugger { get; } = new PlanarJobDebugger();
-        internal static List<Argument> Arguments { get; set; } = new List<Argument>();
+        internal static List<Argument> Arguments { get; set; } = [];
         internal static RunningMode Mode { get; set; } = RunningMode.Release;
 
         internal static PlanarJobStartProperties Properties { get; set; } = PlanarJobStartProperties.Default;
-        private readonly static Timer _healthCheckTimer = new Timer(15 * 60_000);
 
         private static Type ShowJobMenu(IHostedJobProperties properties)
         {
@@ -71,13 +70,12 @@ namespace Planar.Job
                 name = jobType.FullName;
             }
 
-            return name;
+            return name ?? string.Empty;
         }
 
         private static void Dispose()
         {
             _mainCancellationTokenSource.Dispose();
-            _healthCheckTimer.Dispose();
         }
 
         internal static void Cancel()
@@ -195,38 +193,36 @@ namespace Planar.Job
             while (!valid)
             {
                 if (!quiet) { Console.Write("Enter number: "); }
-                using (var timer = new Timer(60_000))
+                using var timer = new Timer(60_000);
+                timer.Elapsed += TimerElapsed;
+                timer.Start();
+                var selected = Console.ReadLine();
+                timer.Stop();
+                if (string.IsNullOrEmpty(selected))
                 {
-                    timer.Elapsed += TimerElapsed;
-                    timer.Start();
-                    var selected = Console.ReadLine();
-                    timer.Stop();
-                    if (string.IsNullOrEmpty(selected))
+                    if (withDefault)
                     {
-                        if (withDefault)
-                        {
-                            if (!quiet) { Console.WriteLine("<Default>"); }
-                            return null;
-                        }
-                        else
-                        {
-                            ShowErrorMenu("Selected value is empty");
-                            continue;
-                        }
-                    }
-
-                    if (!int.TryParse(selected, out index))
-                    {
-                        ShowErrorMenu($"Selected value '{selected}' is not valid numeric value");
-                    }
-                    else if (index > maxIndex || index <= 0)
-                    {
-                        ShowErrorMenu($"Selected value '{index}' does not exist");
+                        if (!quiet) { Console.WriteLine("<Default>"); }
+                        return null;
                     }
                     else
                     {
-                        valid = true;
+                        ShowErrorMenu("Selected value is empty");
+                        continue;
                     }
+                }
+
+                if (!int.TryParse(selected, out index))
+                {
+                    ShowErrorMenu($"Selected value '{selected}' is not valid numeric value");
+                }
+                else if (index > maxIndex || index <= 0)
+                {
+                    ShowErrorMenu($"Selected value '{index}' does not exist");
+                }
+                else
+                {
+                    valid = true;
                 }
             }
 
@@ -300,24 +296,17 @@ namespace Planar.Job
             await Console.Out.WriteLineAsync("---------------------------------------");
             await Console.Out.WriteLineAsync(">> Press any key to exit");
             await Console.Out.WriteLineAsync("---------------------------------------");
-            using (var timer = new Timer(60_000))
-            {
-                timer.Elapsed += TimerElapsed;
-                timer.Start();
-                Console.ReadKey(true);
-                timer.Stop();
-            }
+
+            using var timer = new Timer(60_000);
+            timer.Elapsed += TimerElapsed;
+            timer.Start();
+            Console.ReadKey(true);
+            timer.Stop();
 
             return true;
         }
 
-#if NETSTANDARD2_0
-
-        internal static async Task<(bool Success, BaseJob Instance)> Execute(Type jobType, IHostedJobProperties hostedProperties, string json, CancellationToken cancellationToken)
-#else
-
         internal static async Task<(bool Success, BaseJob Instance)> Execute(Type jobType, IHostedJobProperties? hostedProperties, string json, CancellationToken cancellationToken)
-#endif
         {
             var instance = GetInstance(jobType);
             return (await instance.Execute(json, hostedProperties, cancellationToken), instance);
@@ -325,39 +314,80 @@ namespace Planar.Job
 
         public async static Task StartHealthCheck(IHostedJobProperties properties, ILogger logger)
         {
-            await Task.Delay(5_000, _mainCancellationTokenSource.Token);
             if (Mode == RunningMode.Debug) { return; }
-            await ExecuteHealthCheck(properties, logger);
-            _healthCheckTimer.Elapsed += async (s, e) => await ExecuteHealthCheck(properties, logger);
-            _healthCheckTimer.Start();
-        }
 
-        private async static Task ExecuteHealthCheck(IHostedJobProperties properties, ILogger logger)
-        {
+#if DEBUG
+            using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
+#else
+            using var timer = new PeriodicTimer(TimeSpan.FromMinutes(15));
+#endif
             try
             {
-                if (!MqttClient.IsConnected)
-                {
-                    await MqttClient.StartAsync(properties.PlanarHostname, properties.PlanarPort);
-                    await Task.Delay(4_000, _mainCancellationTokenSource.Token);
-                }
-                await MqttClient.PingAsync();
+                await ExecutePing(properties, logger);
 
-                if (MqttClient.IsConnected)
+                while (await timer.WaitForNextTickAsync(_mainCancellationTokenSource.Token))
                 {
-                    logger.LogInformation("Success to ping Planar server ({Hostname}:{Port})", properties.PlanarHostname, properties.PlanarPort);
-                }
-                else
-                {
-                    logger.LogWarning("Failed to ping Planar server ({Hostname}:{Port}). Will retry in 15 minutes", properties.PlanarHostname, properties.PlanarPort);
+                    await ExecutePing(properties, logger);
                 }
             }
             catch (Exception ex)
             {
-                if (!_mainCancellationTokenSource.Token.IsCancellationRequested)
+                // Normal shutdown.
+                if (_mainCancellationTokenSource.Token.IsCancellationRequested) { return; }
+
+                logger.LogWarning(ex, "Failed to ping Planar server ({Hostname}:{Port}). Will retry in 15 minutes", properties.PlanarHostname, properties.PlanarPort);
+            }
+        }
+
+        private async static Task ExecutePing(IHostedJobProperties properties, ILogger logger, int count = 0)
+        {
+            if (!PlanarMqttClient.IsInitialized)
+            {
+                try
                 {
-                    logger.LogWarning(ex, "Failed to ping Planar server ({Hostname}:{Port}). Will retry in 15 minutes", properties.PlanarHostname, properties.PlanarPort);
+                    logger.LogInformation("Opening Planar MQTT client connection ({Hostname}:{Port})", properties.PlanarHostname, properties.PlanarPort);
+                    await PlanarMqttClient.Initialize(properties.PlanarHostname, properties.PlanarPort, logger);
+                    PlanarMqttClient.Instance.Start();
+                    logger.LogInformation("Waiting 3 seconds for Planar MQTT client to connect");
+                    await Task.Delay(3_000, _mainCancellationTokenSource.Token);
                 }
+                catch (Exception ex)
+                {
+                    if (_mainCancellationTokenSource.Token.IsCancellationRequested) { return; }
+                    logger.LogWarning(ex, "Failed to initialize Planar MQTT client ({Hostname}:{Port}). Will retry in 15 minutes", properties.PlanarHostname, properties.PlanarPort);
+                }
+            }
+
+            try
+            {
+                await PlanarMqttClient.Instance.Client.PingAsync(CancellationToken.None);
+                if (_mainCancellationTokenSource.Token.IsCancellationRequested) { return; }
+
+                if (PlanarMqttClient.Instance.IsConnected)
+                {
+                    logger.LogInformation("Success to ping Planar server ({Hostname}:{Port})", properties.PlanarHostname, properties.PlanarPort);
+                    return;
+                }
+
+                if (count < 3)
+                {
+                    await ExecutePing(properties, logger, count + 1);
+                    return;
+                }
+
+                logger.LogWarning("Failed to ping Planar server ({Hostname}:{Port}). Will retry in 15 minutes", properties.PlanarHostname, properties.PlanarPort);
+            }
+            catch (Exception ex)
+            {
+                if (_mainCancellationTokenSource.Token.IsCancellationRequested) { return; }
+
+                if (count < 3)
+                {
+                    await ExecutePing(properties, logger, count + 1);
+                    return;
+                }
+
+                logger.LogWarning(ex, "Failed to ping Planar server ({Hostname}:{Port}). Will retry in 15 minutes", properties.PlanarHostname, properties.PlanarPort);
             }
         }
 

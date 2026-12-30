@@ -27,6 +27,7 @@ public sealed class JobLogBroker : IDisposable
     private readonly IJobExecutionContext _context;
     private readonly IMonitorUtil _monitorUtil;
 
+    // For SSE http service
     public static event EventHandler<LogEntityEventArgs>? InterceptingLogMessage;
 
     public JobLogBroker(IJobExecutionContext context, IDictionary<string, string?> settings, IMonitorUtil monitorUtil)
@@ -54,19 +55,21 @@ public sealed class JobLogBroker : IDisposable
 
     private void OnInterceptingLogMessage(LogEntity log)
     {
-        LogQueueFactory.Instance.Enqueue(_context.FireInstanceId, log);
-
         if (InterceptingLogMessage == null) { return; }
+
+        //// *** For SSE http service ***
+        // SSE http service send message to all subscribers
         var e = new LogEntityEventArgs(log, _context.FireInstanceId);
         InterceptingLogMessage(null, e);
     }
 
     private void OnInterceptingLogMessage(string message)
     {
-        var log = new LogEntity(LogLevel.None, message);
-        LogQueueFactory.Instance.Enqueue(_context.FireInstanceId, log);
-
         if (InterceptingLogMessage == null) { return; }
+
+        //// *** For SSE http service ***
+        // SSE http service send message to all subscribers
+        var log = new LogEntity(LogLevel.None, message);
         var e = new LogEntityEventArgs(log, _context.FireInstanceId);
         InterceptingLogMessage(null, e);
     }
@@ -76,13 +79,18 @@ public sealed class JobLogBroker : IDisposable
         if (ex == null) { return; }
         lock (Locker)
         {
-            Metadata.AddException(ex);
+            if (!LogQueueFactory.Instance.EnqueueException(_context.FireInstanceId, ex) && !Metadata.HasWarnings)
+            {
+                Metadata.SetHasWarnings();
+                Metadata.IncrementExceptionCount();
+                _context.ReportProgress(Metadata.Progress.GetValueOrDefault(), Metadata.ProgressText);
+            }
         }
     }
 
-    public void AppendLog(LogLevel level, string messag)
+    public void AppendLog(LogLevel level, string message)
     {
-        var log = new LogEntity(level, messag);
+        var log = new LogEntity(level, message);
         LogData(log);
     }
 
@@ -103,7 +111,12 @@ public sealed class JobLogBroker : IDisposable
 
     private void InnerAppendLogRaw(string text)
     {
-        Metadata.AppendLog(text);
+        if (text == null) { return; }
+        if (!LogQueueFactory.Instance.EnqueueLog(_context.FireInstanceId, text) && !Metadata.HasWarnings)
+        {
+            Metadata.SetHasWarnings();
+            _context.ReportProgress(Metadata.Progress.GetValueOrDefault(), Metadata.ProgressText);
+        }
     }
 
     public void IncreaseEffectedRows(int delta = 1)
@@ -188,11 +201,11 @@ public sealed class JobLogBroker : IDisposable
         }
     }
 
-    public void SafeAppendLog(LogLevel level, string messag)
+    public void SafeAppendLog(LogLevel level, string message)
     {
         try
         {
-            AppendLog(level, messag);
+            AppendLog(level, message);
         }
         catch (Exception)
         {
@@ -209,13 +222,13 @@ public sealed class JobLogBroker : IDisposable
         }
     }
 
-    public void UpdateProgress(long current, long total)
+    public void UpdateProgress(long current, long total, CancellationToken cancellationToken)
     {
         var value = CalcProgress(current, total);
-        UpdateProgress(value);
+        UpdateProgress(value, cancellationToken);
     }
 
-    public void UpdateProgress(byte value)
+    public void UpdateProgress(byte value, CancellationToken cancellationToken)
     {
         lock (Locker)
         {
@@ -223,11 +236,12 @@ public sealed class JobLogBroker : IDisposable
             if (value < 0) { value = 0; }
             if (Metadata.Progress == value) { return; }
             Metadata.Progress = value;
+            _context.ReportProgress(value, Metadata.ProgressText);
         }
 
         try
         {
-            _monitorUtil?.Scan(MonitorEvents.ExecutionProgressChanged, _context, cancellationToken: _context.CancellationToken);
+            _monitorUtil?.Scan(MonitorEvents.ExecutionProgressChanged, _context, cancellationToken: cancellationToken);
         }
         catch (Exception ex)
         {
@@ -252,7 +266,7 @@ public sealed class JobLogBroker : IDisposable
         }
 
         var dic = map
-            // .Where(k => Consts.IsDataKeyValid(k.Key)) // *** do the filter in job process (in BaseJob.FilterJobData)
+            // .Where(k => Constants.IsDataKeyValid(k.Key)) // *** do the filter in job process (in BaseJob.FilterJobData)
             .OrderBy(k => k.Key)
             .ToDictionary(k => k.Key, v => PlanarConvert.ToString(v.Value));
 
@@ -274,7 +288,7 @@ public sealed class JobLogBroker : IDisposable
         var result = new JobExecutionContext
         {
             JobSettings = new Dictionary<string, string?>(settings),
-            MergedJobDataMap = ConvertDataMap(context.MergedJobDataMap),
+            //// MergedJobDataMap = ConvertDataMap(context.MergedJobDataMap), ==> skip the merged job data map because it is not needed and it can be very large
             FireInstanceId = context.FireInstanceId,
             FireTime = context.FireTimeUtc,
             NextFireTime = context.NextFireTimeUtc,
@@ -305,7 +319,6 @@ public sealed class JobLogBroker : IDisposable
                 Description = context.Trigger.Description,
                 EndTime = context.Trigger.EndTimeUtc,
                 FinalFireTime = context.Trigger.FinalFireTimeUtc,
-                HasMillisecondPrecision = context.Trigger.HasMillisecondPrecision,
                 Key = new Key
                 {
                     Name = context.Trigger.Key.Name,
@@ -345,14 +358,14 @@ public sealed class JobLogBroker : IDisposable
     {
         lock (Locker)
         {
-            if ((int)logEntity.Level >= (int)LogLevel)
+            if ((int)logEntity.Level < (int)LogLevel) { return; }
+
+            InnerAppendLogRaw(logEntity.ToString());
+            OnInterceptingLogMessage(logEntity);
+            if (logEntity.Level == LogLevel.Warning && !Metadata.HasWarnings)
             {
-                InnerAppendLogRaw(logEntity.ToString());
-                OnInterceptingLogMessage(logEntity);
-                if (logEntity.Level == LogLevel.Warning)
-                {
-                    Metadata.HasWarnings = true;
-                }
+                Metadata.SetHasWarnings();
+                _context.ReportProgress(Metadata.Progress.GetValueOrDefault(), Metadata.ProgressText);
             }
         }
     }

@@ -11,7 +11,7 @@ internal class Job : BaseJob
     {
     }
 
-    public override Task ExecuteJob(IJobExecutionContext context)
+    public override ValueTask ExecuteJob(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         Logger.LogInformation("Executing TestInvokeJobApi2 Job...");
         Logger.LogInformation("MergedJobDataMap:");
@@ -26,7 +26,7 @@ internal class Job : BaseJob
         Logger.LogInformation("Timeout Seconds:");
         Logger.LogInformation(context.TriggerDetails.Timeout.GetValueOrDefault().TotalSeconds.ToString("N2"));
 
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     public override void RegisterServices(IConfiguration configuration, IServiceCollection services, IJobExecutionContext context)

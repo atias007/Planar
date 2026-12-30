@@ -43,12 +43,6 @@ public class MonitorCliActions : BaseCliAction<MonitorCliActions>
         return new CliActionResponse(resultAdd);
     }
 
-    [Action("apply")]
-    public static async Task<CliActionResponse> Apply(CliApplyRequest request, CancellationToken cancellationToken = default)
-    {
-        return await Apply(c_monitor, request, cancellationToken);
-    }
-
     [Action("remove")]
     [Action("delete")]
     public static async Task<CliActionResponse> DeleteMonitor(CliGetByIdRequest request, CancellationToken cancellationToken = default)

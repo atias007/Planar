@@ -2,16 +2,15 @@
 using Microsoft.Extensions.Logging;
 using Planar.Common;
 using Planar.Service.General;
-using Quartz;
 
 namespace Planar;
 
-[PersistJobDataAfterExecution]
 public class SqlJobConcurrent(
     ILogger<SqlJobConcurrent> logger,
     IJobPropertyDataLayer dataLayer,
+    IJobHistoryPersistenceDataLayer historyDal,
     Lazy<IJobResourceDataLayer> resourceDal,
     JobMonitorUtil jobMonitorUtil,
-    IClusterUtil clusterUtil) : SqlJob(logger, dataLayer, resourceDal, jobMonitorUtil, clusterUtil)
+    IClusterUtil clusterUtil) : SqlJob(logger, dataLayer, historyDal, resourceDal, jobMonitorUtil, clusterUtil)
 {
 }

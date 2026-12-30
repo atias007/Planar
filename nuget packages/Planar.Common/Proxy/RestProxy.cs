@@ -14,7 +14,7 @@ namespace Planar.Common.Proxy
         public const int DefaultPort = 2306;
         public const int DefaultSecurePort = 2610;
 
-        private readonly object _lock = new object();
+        private readonly Lock _lock = new();
 
         public string Host { get; private set; } = DefaultHost;
         public int Port { get; private set; } = DefaultPort;
@@ -43,20 +43,14 @@ namespace Planar.Common.Proxy
 
 #if NETSTANDARD2_0
 
-        internal static HttpClient CreateHttpClient(Uri baseAddress, string token = null, TimeSpan? timeout = null)
+        internal static HttpClient CreateHttpClient(Uri baseAddress, string token = null)
 #else
-        internal static HttpClient CreateHttpClient(Uri baseAddress, string? token = null, TimeSpan? timeout = null)
+
+        internal static HttpClient CreateHttpClient(Uri baseAddress, string? token = null)
 #endif
-
         {
-            if (timeout == null || timeout == TimeSpan.Zero)
-            {
-                timeout = TimeSpan.FromSeconds(10);
-            }
-
             var client = new HttpClient
             {
-                Timeout = timeout.GetValueOrDefault(),
                 BaseAddress = baseAddress,
             };
 
@@ -90,7 +84,7 @@ namespace Planar.Common.Proxy
                 lock (_lock)
                 {
                     if (_client != null) { return _client; }
-                    _client = CreateHttpClient(BaseUri, Token, Timeout);
+                    _client = CreateHttpClient(BaseUri, Token);
                 }
 
                 return _client;
@@ -180,28 +174,22 @@ namespace Planar.Common.Proxy
         {
             HttpResponseMessage response;
             var request = restRequest.GetRequest();
+            var timeout = restRequest.Timeout == null || restRequest.Timeout == TimeSpan.Zero ? Timeout : restRequest.Timeout;
 
-            if (restRequest.Timeout != null && restRequest.Timeout != TimeSpan.Zero)
-            {
 #if NETSTANDARD2_0
 
-                using (var cts = new CancellationTokenSource(restRequest.Timeout))
-                {
-                    using (var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, cts.Token))
-                    {
-                        response = await Client.SendAsync(request, linkedCts.Token);
-                    }
-                }
-#else
-                using var cts = new CancellationTokenSource(restRequest.Timeout.Value);
-                using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, cts.Token);
-                response = await Client.SendAsync(request, linkedCts.Token);
-#endif
-            }
-            else
+            using (var cts = new CancellationTokenSource(timeout))
             {
-                response = await Client.SendAsync(request, cancellationToken);
+                using (var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, cts.Token))
+                {
+                    response = await Client.SendAsync(request, linkedCts.Token);
+                }
             }
+#else
+            using var cts = new CancellationTokenSource(timeout.Value);
+            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, cts.Token);
+            response = await Client.SendAsync(request, linkedCts.Token);
+#endif
 
             return response;
         }
@@ -218,7 +206,7 @@ namespace Planar.Common.Proxy
             var schema = GetSchema(login.SecureProtocol);
             var baseAddress = new UriBuilder(schema, login.Host, login.Port).Uri;
 
-            using (var client = CreateHttpClient(baseAddress, null, Timeout))
+            using (var client = CreateHttpClient(baseAddress))
             {
                 var restRequest = new RestRequest("service/login", HttpMethod.Post);
                 var body = new { login.Username, login.Password };

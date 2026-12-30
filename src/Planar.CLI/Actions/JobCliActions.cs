@@ -14,7 +14,6 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
-using System.Net.Mime;
 using System.Reflection;
 using System.Text;
 using System.Threading;
@@ -55,13 +54,6 @@ public class JobCliActions : BaseCliAction<JobCliActions>
         {
             return await AddUpdateApplyRemoteFilename(pathInfo, restRequest, OperationType.Add, cancellationToken);
         }
-    }
-
-    [Action("apply")]
-    [NullRequest]
-    public static async Task<CliActionResponse> ApplyJob(CliApplyRequest request, CancellationToken cancellationToken = default)
-    {
-        return await Apply("job", request, cancellationToken);
     }
 
     [Action("cancel-auto-resume")]
@@ -431,14 +423,38 @@ public class JobCliActions : BaseCliAction<JobCliActions>
         }
         else
         {
-            var restRequest = new RestRequest("job/running-data/{instanceId}", Method.Get)
-                .AddParameter("instanceId", request.FireInstanceId, ParameterType.UrlSegment);
+            var builder = new UriBuilder(RestProxy.BaseUri)
+            {
+                Path = $"job/running-log/{request.FireInstanceId}",
+            };
 
-            var result = await RestProxy.Invoke<RunningJobData>(restRequest, cancellationToken);
-            if (string.IsNullOrEmpty(result.Data?.Log)) { return new CliActionResponse(result); }
+            using var client = new HttpClient();
+            var uri = builder.Uri;
 
-            var log = CliFormat.GetLogMarkup(result.Data?.Log) ?? string.Empty;
-            return new CliActionResponse(result, log, true);
+            client.Timeout = TimeSpan.FromSeconds(10);
+            var httpRequest = new HttpRequestMessage(HttpMethod.Get, uri);
+            using var response = await client.SendAsync(httpRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var restResponse = await CliActionResponse.Convert(response);
+                return new CliActionResponse(restResponse);
+            }
+
+            using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
+            using var reader = new StreamReader(body);
+
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var value = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
+                if (value == null) { break; }
+                if (string.IsNullOrWhiteSpace(value)) { continue; }
+                var log = CliFormat.GetLogMarkup(value) ?? string.Empty;
+                AnsiConsole.Markup(log);
+            }
+
+            return CliActionResponse.Empty;
         }
     }
 
@@ -452,13 +468,38 @@ public class JobCliActions : BaseCliAction<JobCliActions>
             request.FireInstanceId = await ChooseRunningJobInstance();
         }
 
-        var restRequest = new RestRequest("job/running-data/{instanceId}", Method.Get)
-            .AddParameter("instanceId", request.FireInstanceId, ParameterType.UrlSegment);
+        var builder = new UriBuilder(RestProxy.BaseUri)
+        {
+            Path = $"job/running-exception/{request.FireInstanceId}",
+        };
 
-        var result = await RestProxy.Invoke<RunningJobData>(restRequest, cancellationToken);
-        if (string.IsNullOrEmpty(result.Data?.Exceptions)) { return new CliActionResponse(result); }
+        using var client = new HttpClient();
+        var uri = builder.Uri;
 
-        return new CliActionResponse(result, result.Data?.Exceptions);
+        client.Timeout = TimeSpan.FromSeconds(10);
+        var httpRequest = new HttpRequestMessage(HttpMethod.Get, uri);
+        using var response = await client.SendAsync(httpRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var restResponse = await CliActionResponse.Convert(response);
+            return new CliActionResponse(restResponse);
+        }
+
+        using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using var reader = new StreamReader(body);
+
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var value = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
+            if (value == null) { break; }
+            if (string.IsNullOrWhiteSpace(value)) { continue; }
+            var log = CliFormat.GetLogMarkup(value) ?? string.Empty;
+            AnsiConsole.Markup(log);
+        }
+
+        return CliActionResponse.Empty;
     }
 
     [Action("running")]

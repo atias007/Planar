@@ -4,6 +4,7 @@ using Planar.API.Common.Entities;
 using System;
 using System.Linq;
 using System.Linq.Expressions;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Planar.Service.Data;
@@ -31,26 +32,26 @@ public static class DataExtensions
     }
 
     public static async Task<PagingResponse<TDestination>> ProjectToWithPagingAsync<TSource, TDestination>
-        (this IQueryable<TSource> source, IMapper mapper, IPagingRequest pagingRequest)
+        (this IQueryable<TSource> source, IMapper mapper, IPagingRequest pagingRequest, CancellationToken cancellationToken = default)
         where TDestination : class
     {
         var pageQuery = source.SetPaging(pagingRequest);
-        var data = await mapper.ProjectTo<TDestination>(pageQuery).ToListAsync();
-        var total = await source.CountAsync();
+        var data = await mapper.ProjectTo<TDestination>(pageQuery).ToListAsync(cancellationToken);
+        var total = await source.CountAsync(cancellationToken);
         return new PagingResponse<TDestination>(pagingRequest, data, total);
     }
 
-    public static async Task<PagingResponse<TSource>> ToPagingListAsync<TSource>(this IQueryable<TSource> source, IPagingRequest pagingRequest)
+    public static async Task<PagingResponse<TSource>> ToPagingListAsync<TSource>(this IQueryable<TSource> source, IPagingRequest pagingRequest, CancellationToken cancellationToken = default)
         where TSource : class
     {
         pagingRequest.SetPagingDefaults();
         var page = pagingRequest.PageNumber.GetValueOrDefault();
         var size = pagingRequest.PageSize.GetValueOrDefault();
-        var count = await source.CountAsync();
+        var count = await source.CountAsync(cancellationToken);
         var data = await source
             .Skip((page - 1) * size)
             .Take(size)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         return new PagingResponse<TSource>(pagingRequest, data, count);
     }

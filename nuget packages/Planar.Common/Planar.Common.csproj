@@ -1,8 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<TargetFrameworks>netstandard2.0;netstandard2.1</TargetFrameworks>
-		<Version>1.8.2.0</Version>
+		<TargetFramework>net10.0</TargetFramework>
+		<Version>1.8.3.0</Version>
 		<RepositoryType>git</RepositoryType>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<PackageRequireLicenseAcceptance>True</PackageRequireLicenseAcceptance>
@@ -29,6 +29,10 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+	  <Compile Remove="MqttClient.cs" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<Compile Include="..\..\src\Jobs\CommonJob\ExceptionDto.cs" Link="JobExecutionContext\ExceptionDto.cs" />
 		<Compile Include="..\..\src\Jobs\CommonJob\JobExecutionContext\DataMap.cs" Link="JobExecutionContext\DataMap.cs" />
 		<Compile Include="..\..\src\Jobs\CommonJob\JobExecutionContext\IDataMap.cs" Link="JobExecutionContext\IDataMap.cs" />
@@ -50,35 +54,38 @@
 			<PackagePath>\</PackagePath>
 			<Pack>True</Pack>
 		</None>
+		<None Include="MqttClient.cs" />
 	</ItemGroup>
 
 	<ItemGroup Condition=" '$(TargetFramework)' == 'netstandard2.0'">
 		<PackageReference Include="System.Text.Json" Version="10.0.16" />
 		<PackageReference Include="MQTTnet.Extensions.ManagedClient" Version="4.3.7.1207" />
 		<PackageReference Include="YamlDotNet" Version="18.1.2" />
-		<PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.14" />
 	</ItemGroup>
 
 	<ItemGroup Condition=" '$(TargetFramework)' == 'netstandard2.1'">
 		<PackageReference Include="System.Text.Json" Version="10.0.16" />
 		<PackageReference Include="MQTTnet.Extensions.ManagedClient" Version="4.3.7.1207" />
 		<PackageReference Include="YamlDotNet" Version="18.1.2" />
-		<PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.14" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
 	</ItemGroup>
 
 	<ItemGroup>
-	  <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
+		<PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
 	  <PackageReference Include="CloudNative.CloudEvents" Version="2.9.0" />
 	  <PackageReference Include="CloudNative.CloudEvents.NewtonsoftJson" Version="2.9.0" />
-	  <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.14" />
-	  <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.14" />
-	  <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.14" />
+	  <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.16" />
+	  <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
+	  <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
+	  <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.16" />
+	  <PackageReference Include="MQTTnet" Version="5.2.0.1603" />
 	  <PackageReference Include="NetEscapades.Configuration.Yaml" Version="3.1.0" />
 	  <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-	  <PackageReference Include="SonarAnalyzer.CSharp" Version="10.35.0.4138">
+	  <PackageReference Include="SonarAnalyzer.CSharp" Version="10.38.0.16364">
 	    <PrivateAssets>all</PrivateAssets>
 	    <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 	  </PackageReference>
-	  <PackageReference Include="Spectre.Console" Version="0.57.2" />
+	  <PackageReference Include="Spectre.Console" Version="0.58.0" />
+	  <PackageReference Include="YamlDotNet" Version="18.1.2" />
 	</ItemGroup>
 </Project>

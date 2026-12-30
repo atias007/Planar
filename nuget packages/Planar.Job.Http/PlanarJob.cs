@@ -121,16 +121,11 @@ namespace Planar.Job
         private static async Task<IResult> ProcessCancelAsync(HttpContext httpContext)
         {
             string fid = string.Empty;
-#if NETSTANDARD2_0
-            JobInstanceInfo jobInstanceInfo = null;
-#else
-            JobInstanceInfo? jobInstanceInfo = null;
-#endif
 
             try
             {
                 fid = GetFireInstanceIdHeader(httpContext);
-                if (!PlanarHostedJobCommon.TryGetInstanceInfo(fid, out jobInstanceInfo)) { return Results.NotFound(); }
+                if (!PlanarHostedJobCommon.TryGetInstanceInfo(fid, out var jobInstanceInfo) || jobInstanceInfo == null) { return Results.NotFound(); }
 
                 jobInstanceInfo.Cancel();
                 if (_logger?.IsEnabled(LogLevel.Information) == true)

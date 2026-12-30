@@ -1,8 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<TargetFrameworks>netstandard2.0;netstandard2.1</TargetFrameworks>
-		<Version>1.8.2.0</Version>
+		<TargetFramework>net10.0</TargetFramework>
+		<Version>1.8.3.0</Version>
 		<Description>Library for writing monitor hooks for Planar jobs</Description>
 		<RepositoryType>git</RepositoryType>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -32,11 +32,10 @@
 	  </None>
 	</ItemGroup>
 	<ItemGroup>
-		<PackageReference Include="SonarAnalyzer.CSharp" Version="10.35.0.4138">
+		<PackageReference Include="SonarAnalyzer.CSharp" Version="10.38.0.16364">
 		  <PrivateAssets>all</PrivateAssets>
 		  <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
-		<PackageReference Include="System.Text.Json" Version="10.0.16" />
 	</ItemGroup>
 	<ItemGroup>
 	  <ProjectReference Include="..\Planar.Common\Planar.Common.csproj" />

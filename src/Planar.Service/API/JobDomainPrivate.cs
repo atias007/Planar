@@ -1,9 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Query.SqlExpressions;
 using Microsoft.Extensions.Logging;
 using Planar.API.Common.Entities;
 using Planar.Common;
-using Planar.Hooks.General;
 using Planar.Service.API.Helpers;
 using Planar.Service.Data;
 using Planar.Service.Exceptions;
@@ -11,14 +9,13 @@ using Planar.Service.General;
 using Planar.Service.MapperProfiles;
 using Planar.Service.Model;
 using Quartz;
-using Quartz.Impl.Matchers;
-using Quartz.Util;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Planar.Service.API;
@@ -66,9 +63,9 @@ public partial class JobDomain
     private static async Task DeleteJobStatistics(IMetricsData dal, string jobId)
     {
         var s1 = new JobDurationStatistic { JobId = jobId };
-        await dal.DeleteJobStatistic(s1);
+        await dal.DeleteJobStatistic(s1, CancellationToken.None);
         var s2 = new JobEffectedRowsStatistic { JobId = jobId };
-        await dal.DeleteJobStatistic(s2);
+        await dal.DeleteJobStatistic(s2, CancellationToken.None);
     }
 
     private async Task DeleteMonitorOfJob(IMonitorData dal, JobKey jobKey)
@@ -185,22 +182,22 @@ public partial class JobDomain
         return allGroups.Contains(jobGroup);
     }
 
-    private async Task<JobBasicDetails> MapJobDetailsSlim(IJobDetail source)
+    private async Task<JobBasicDetails> MapJobDetailsSlim(IJobDetail source, CancellationToken cancellationToken)
     {
         var target = new JobBasicDetails();
         SchedulerUtil.MapJobRowDetails(source, target);
-        var scheduler = await GetScheduler();
+        var scheduler = await GetScheduler(cancellationToken);
         target.Active = await JobHelper.GetJobActiveMode(scheduler, source.Key);
         target.AutoResume = await AutoResumeJobUtil.GetAutoResumeDate(scheduler, source.Key);
         return target;
     }
 
-    private async Task<JobDetails> MapJobDetails(IJobDetail source, JobDataMap? dataMap = null)
+    private async Task<JobDetails> MapJobDetails(IJobDetail source, JobDataMap? dataMap = null, CancellationToken cancellationToken = default)
     {
         var target = new JobDetails();
         SchedulerUtil.MapJobRowDetails(source, target);
         target.Active = await GetJobActiveMode(source.Key);
-        var scheduler = await GetScheduler();
+        var scheduler = await GetScheduler(cancellationToken);
         target.AutoResume = await AutoResumeJobUtil.GetAutoResumeDate(scheduler, source.Key);
 
         dataMap ??= source.JobDataMap;
@@ -225,7 +222,7 @@ public partial class JobDomain
         var d_trigger = await SchedulerUtil.GetCircuitBreakerTrigger(source.Key);
         if (d_trigger != null)
         {
-            target.CircuitBreaker.WillBeResetAt = d_trigger.GetNextFireTimeUtc()?.LocalDateTime;
+            target.CircuitBreaker.WillBeResetAt = d_trigger.NextFireTimeUtc?.LocalDateTime;
             if (
                 d_trigger.JobDataMap.TryGetString(AutoResumeJobUtil.Created, out var createdText) &&
                 DateTime.TryParse(createdText, CultureInfo.CurrentCulture, out var created))

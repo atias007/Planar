@@ -27,15 +27,15 @@ public abstract class BaseReportJob(IServiceScopeFactory serviceScope, ILogger l
     {
         const string dailyExpression = "3 0 [hour] ? * * *";
         const string weeklyExpression = "3 0 [hour] ? * SUN *";
-        const string monthlyExpressin = "3 0 [hour] 1 * ? *";
-        const string quarterlyExpressinn = "3 0 [hour] 1 1,4,7,10 ? *";
+        const string monthlyExpression = "3 0 [hour] 1 * ? *";
+        const string quarterlyExpression = "3 0 [hour] 1 1,4,7,10 ? *";
         const string yearlyExpression = "3 0 [hour] 1 1 ? *";
 
         var result = period switch
         {
             ReportPeriods.Weekly => weeklyExpression,
-            ReportPeriods.Monthly => monthlyExpressin,
-            ReportPeriods.Quarterly => quarterlyExpressinn,
+            ReportPeriods.Monthly => monthlyExpression,
+            ReportPeriods.Quarterly => quarterlyExpression,
             ReportPeriods.Yearly => yearlyExpression,
             _ => dailyExpression,
         };
@@ -92,7 +92,7 @@ public abstract class BaseReportJob(IServiceScopeFactory serviceScope, ILogger l
                 .UsingJobData(ReportConsts.EnableTriggerDataKey, enable.ToString())
                 .UsingJobData(ReportConsts.GroupTriggerDataKey, group)
                 .UsingJobData(ReportConsts.PeriodDataKey, period.ToString())
-                .WithCronSchedule(cronExpression, builder => builder.WithMisfireHandlingInstructionFireAndProceed())
+                .WithCronSchedule(cronExpression, builder => builder.WithMisfireInstruction(CronTriggerMisfireInstruction.FireAndProceed))
                 .StartAt(DateTimeOffset.Now.Date.AddDays(1).AddSeconds(-1))
                 .WithPriority(int.MinValue)
                 .Build();
@@ -169,7 +169,7 @@ public abstract class BaseReportJob(IServiceScopeFactory serviceScope, ILogger l
         return allEmails;
     }
 
-    protected async Task SendReport(string html, IEnumerable<string> emails, ReportNames reportName, string period)
+    protected async Task SendReport(string html, IEnumerable<string> emails, ReportNames reportName, string period, CancellationToken cancellationToken)
     {
         var message = new MimeMessage();
 
@@ -195,7 +195,7 @@ public abstract class BaseReportJob(IServiceScopeFactory serviceScope, ILogger l
 
         message.Body = body;
 
-        var result = await SmtpUtil.SendMessage(message);
+        var result = await SmtpUtil.SendMessage(message, cancellationToken);
         _logger.LogDebug("SMTP send result: {Message}", result);
     }
 
@@ -282,7 +282,7 @@ public abstract class BaseReportJob<TJob>(IServiceScopeFactory serviceScope, ILo
         var triggers = new[] { dailyTrigger, weeklyTrigger, monthlyTrigger, quarterlyTrigger, yearlyTrigger };
 
         MonitorUtil.Lock(job.Key, 5, MonitorEvents.JobAdded);
-        await scheduler.ScheduleJob(job, triggers, replace: true, stoppingToken);
+        await scheduler.ScheduleJob(job, triggers, new ScheduleJobOptions { Replace = true }, stoppingToken);
         await PauseDisabledTrigger(scheduler, dailyTrigger, stoppingToken);
         await PauseDisabledTrigger(scheduler, weeklyTrigger, stoppingToken);
         await PauseDisabledTrigger(scheduler, monthlyTrigger, stoppingToken);
@@ -290,7 +290,7 @@ public abstract class BaseReportJob<TJob>(IServiceScopeFactory serviceScope, ILo
         await PauseDisabledTrigger(scheduler, yearlyTrigger, stoppingToken);
     }
 
-    protected async Task<bool> SafeExecute<TReport>(IJobExecutionContext context, ReportNames reportName)
+    protected async Task<bool> SafeExecute<TReport>(IJobExecutionContext context, ReportNames reportName, CancellationToken cancellationToken = default)
         where TReport : BaseReport
     {
         try
@@ -302,9 +302,9 @@ public abstract class BaseReportJob<TJob>(IServiceScopeFactory serviceScope, ILo
                 throw new InvalidOperationException($"could not create instance of {typeof(TReport).Name} report");
             }
 
-            var main = await report.Generate(dateScope);
+            var main = await report.Generate(dateScope, cancellationToken);
             main = HtmlUtil.MinifyHtml(main);
-            await SendReport(main, await emailsTask, reportName, dateScope.Period);
+            await SendReport(main, await emailsTask, reportName, dateScope.Period, cancellationToken);
             _logger.LogInformation("{Name} report send via smtp", reportName.ToString().ToLower());
             SafeSetLastRun(context, _logger);
             return true;

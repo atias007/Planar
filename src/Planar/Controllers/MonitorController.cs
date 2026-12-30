@@ -9,6 +9,7 @@ using Planar.Validation.Attributes;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Net;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Planar.Controllers;
@@ -107,9 +108,9 @@ public class MonitorController(MonitorDomain bl) : BaseController<MonitorDomain>
     [EndpointSummary("Get Monitor Alerts")]
     [OkJsonResponse(typeof(PagingResponse<MonitorAlertRowModel>))]
     [BadRequestResponse]
-    public async Task<ActionResult<PagingResponse<MonitorAlertRowModel>>> GetMonitorAlerts([FromQuery] GetMonitorsAlertsRequest request)
+    public async Task<ActionResult<PagingResponse<MonitorAlertRowModel>>> GetMonitorAlerts([FromQuery] GetMonitorsAlertsRequest request, CancellationToken cancellationToken)
     {
-        var result = await BusinesLayer.GetMonitorsAlerts(request);
+        var result = await BusinesLayer.GetMonitorsAlerts(request, cancellationToken);
         return Ok(result);
     }
 

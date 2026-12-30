@@ -23,9 +23,9 @@ public sealed class StatisticsJob(IServiceScopeFactory serviceScope, ILogger<Sta
     private readonly ILogger<StatisticsJob> _logger = logger;
     private readonly IServiceScopeFactory _serviceScope = serviceScope;
 
-    public async Task Execute(IJobExecutionContext context)
+    public async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
-        await SafeDoWork(context);
+        await SafeDoWork(context, cancellationToken);
     }
 
     public static async Task Schedule(ISchedulerFactory schedulerFactory, CancellationToken stoppingToken = default)
@@ -36,13 +36,13 @@ public sealed class StatisticsJob(IServiceScopeFactory serviceScope, ILogger<Sta
         await ScheduleLowPriority<StatisticsJob>(scheduler, description, cronexpr, stoppingToken);
     }
 
-    private async Task SafeDoWork(IJobExecutionContext context)
+    private async Task SafeDoWork(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         using var scope = _serviceScope.CreateScope();
         try
         {
             var data = scope.ServiceProvider.GetRequiredService<IMetricsData>();
-            var rows = await data.SetMaxConcurrentExecution();
+            var rows = await data.SetMaxConcurrentExecution(cancellationToken);
             _logger.LogDebug("statistics job execute {Method} with {Total} effected row(s)", nameof(data.SetMaxConcurrentExecution), rows);
         }
         catch (Exception ex)
@@ -52,7 +52,7 @@ public sealed class StatisticsJob(IServiceScopeFactory serviceScope, ILogger<Sta
 
         try
         {
-            var rows = await FillAnomaly(scope.ServiceProvider);
+            var rows = await FillAnomaly(scope.ServiceProvider, cancellationToken);
             _logger.LogDebug("statistics job execute {Method} with {Total} effected row(s)", nameof(FillAnomaly), rows);
         }
         catch (Exception ex)
@@ -63,7 +63,7 @@ public sealed class StatisticsJob(IServiceScopeFactory serviceScope, ILogger<Sta
         try
         {
             var data = scope.ServiceProvider.GetRequiredService<IMetricsData>();
-            var rows = await data.FillJobCounters();
+            var rows = await data.FillJobCounters(cancellationToken);
             _logger.LogDebug("statistics job execute {Method} with {Total} effected row(s)", nameof(IMetricsData.FillJobCounters), rows);
         }
         catch (Exception ex)
@@ -85,10 +85,10 @@ public sealed class StatisticsJob(IServiceScopeFactory serviceScope, ILogger<Sta
         SafeSetLastRun(context, _logger);
     }
 
-    private async Task<JobStatistics> SafeSetStatisticsCache()
+    private async Task<JobStatistics> SafeSetStatisticsCache(CancellationToken cancellationToken = default)
     {
-        var task1 = SafeSetDurationStatisticsCache();
-        var task2 = SafeSetEffectedRowsStatisticsCache();
+        var task1 = SafeSetDurationStatisticsCache(cancellationToken);
+        var task2 = SafeSetEffectedRowsStatisticsCache(cancellationToken);
         var result = new JobStatistics
         {
             JobDurationStatistics = await task1,
@@ -98,14 +98,14 @@ public sealed class StatisticsJob(IServiceScopeFactory serviceScope, ILogger<Sta
         return result;
     }
 
-    private async Task<IEnumerable<JobDurationStatistic>> SafeSetDurationStatisticsCache()
+    private async Task<IEnumerable<JobDurationStatistic>> SafeSetDurationStatisticsCache(CancellationToken cancellationToken = default)
     {
         IEnumerable<JobDurationStatistic> statistics = [];
         try
         {
             using var scope = _serviceScope.CreateScope();
             var data = scope.ServiceProvider.GetRequiredService<IMetricsData>();
-            statistics = await data.GetJobDurationStatistics();
+            statistics = await data.GetJobDurationStatistics(cancellationToken);
             var cache = scope.ServiceProvider.GetRequiredService<IMemoryCache>();
             cache.Set(nameof(IMetricsData.GetJobDurationStatistics), statistics, StatisticsUtil.DefaultCacheSpan);
         }
@@ -117,7 +117,7 @@ public sealed class StatisticsJob(IServiceScopeFactory serviceScope, ILogger<Sta
         return statistics;
     }
 
-    private async Task<IEnumerable<JobEffectedRowsStatistic>> SafeSetEffectedRowsStatisticsCache()
+    private async Task<IEnumerable<JobEffectedRowsStatistic>> SafeSetEffectedRowsStatisticsCache(CancellationToken cancellationToken = default)
     {
         IEnumerable<JobEffectedRowsStatistic> statistics = [];
 
@@ -125,7 +125,7 @@ public sealed class StatisticsJob(IServiceScopeFactory serviceScope, ILogger<Sta
         {
             using var scope = _serviceScope.CreateScope();
             var data = scope.ServiceProvider.GetRequiredService<IMetricsData>();
-            statistics = await data.GetJobEffectedRowsStatistics();
+            statistics = await data.GetJobEffectedRowsStatistics(cancellationToken);
             var cache = scope.ServiceProvider.GetRequiredService<IMemoryCache>();
             cache.Set(nameof(IMetricsData.GetJobEffectedRowsStatistics), statistics, StatisticsUtil.DefaultCacheSpan);
         }
@@ -137,15 +137,15 @@ public sealed class StatisticsJob(IServiceScopeFactory serviceScope, ILogger<Sta
         return statistics;
     }
 
-    private async Task<int> FillAnomaly(IServiceProvider serviceProvider)
+    private async Task<int> FillAnomaly(IServiceProvider serviceProvider, CancellationToken cancellationToken = default)
     {
         await using var scope = serviceProvider.CreateAsyncScope();
         var data = scope.ServiceProvider.GetRequiredService<IMetricsData>();
         var logsQuery = data.GetNullAnomaly();
         var config = new MapperConfiguration(cfg => cfg.AddProfile<MetricsProfile>(), LoggerFactory.Create(b => b.AddConsole()));
         var mapper = config.CreateMapper();
-        var logs = await mapper.ProjectTo<JobInstanceLogForStatistics>(logsQuery).ToListAsync();
-        var statistics = await SafeSetStatisticsCache();
+        var logs = await mapper.ProjectTo<JobInstanceLogForStatistics>(logsQuery).ToListAsync(cancellationToken);
+        var statistics = await SafeSetStatisticsCache(cancellationToken);
 
         foreach (var item in logs)
         {
@@ -157,7 +157,7 @@ public sealed class StatisticsJob(IServiceScopeFactory serviceScope, ILogger<Sta
             .Where(l => l.Anomaly != null);
 
         data.SetAnomaly(logsToSave);
-        await data.SaveChangesAsync();
+        await data.SaveChangesAsync(cancellationToken);
         return logs.Count;
     }
 }

@@ -2,7 +2,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Planar.Job;
-using Planar.Job.Attributes;
 
 namespace SomeJob
 {
@@ -16,14 +15,13 @@ namespace SomeJob
 
         public int SimpleInt { get; set; }
 
-        [IgnoreDataMap]
         public string? IgnoreData { get; set; }
 
         public override void Configure(IConfigurationBuilder configurationBuilder, IJobExecutionContext context)
         {
         }
 
-        public override async Task ExecuteJob(IJobExecutionContext context)
+        public override async ValueTask ExecuteJob(IJobExecutionContext context, CancellationToken cancellationToken = default)
         {
             var factory = ServiceProvider.GetRequiredService<IBaseJob>();
             var child = ServiceProvider.GetRequiredService<WorkerChild>();
@@ -38,13 +36,13 @@ namespace SomeJob
 
             SomeMappedInt++;
 
-            var maxDiffranceHours = Configuration.GetValue("Max Diffrance Hours", 12);
-            Logger.LogInformation("Configuration: Max Diffrance Hours={Value} while default is 12", maxDiffranceHours);
+            var maxDifferenceHours = Configuration.GetValue("Max Difference Hours", 12);
+            Logger.LogInformation("Configuration: Max Difference Hours={Value} while default is 12", maxDifferenceHours);
 
             var someSettings = Configuration.GetValue<string>("Some New Settings");
             Logger.LogInformation("Configuration: Some New Settings={Value}", someSettings);
 
-            await AddAggregateExceptionAsync(new Exception("agg ex"));
+            AddAggregateException(new Exception("agg ex"));
 
             var exists = context.MergedJobDataMap.Exists("X");
             Logger.LogDebug("Data X Exists: {Value}", exists);
@@ -63,17 +61,17 @@ namespace SomeJob
 
             var rows = EffectedRows;
             Logger.LogDebug("GetEffectedRows: {Value}", rows);
-            await SetEffectedRowsAsync(0);
+            SetEffectedRows(0);
             rows = EffectedRows;
             Logger.LogDebug("GetEffectedRows: {Value}", rows);
-            await IncreaseEffectedRowsAsync();
+            IncreaseEffectedRows();
             rows = EffectedRows;
             Logger.LogDebug("GetEffectedRows: {Value}", rows);
             Logger.LogWarning("JobRunTime: {JobRunTime}", JobRunTime);
             Logger.LogInformation("SomeDate: {SomeDate}", SomeDate);
             SomeDate = Now();
             Logger.LogWarning("Recovery: {Recovery}", context.Recovering);
-            await UpdateProgressAsync(66);
+            UpdateProgress(66);
 
             SimpleInt += 5;
             IgnoreData = "x";

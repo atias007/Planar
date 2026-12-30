@@ -4,21 +4,19 @@ using Planar.Client.Entities;
 using System.IO;
 
 const string jobid1 = "Infrastructure.BankOfIsraelCurrency";
-var services = new ServiceCollection();
-services.AddPlanarClient(c => c.Host = "http://localhost:2306");
-var provider = services.BuildServiceProvider();
-var client = provider.GetRequiredService<IPlanarClient>();
+////var services = new ServiceCollection();
+////services.AddPlanarClient(c => c.Host = "http://localhost:2307");
+////var provider = services.BuildServiceProvider();
+////var client = provider.GetRequiredService<IPlanarClient>();
+
+var client = new PlanarClient();
+await client.ConnectAsync("http://localhost:2307");
 
 var monitors = await client.Monitor.ListAsync();
 Console.WriteLine(monitors);
 
-var logStream = await client.History.GetLogAsync(281);
+/// var logStream = await client.History.GetLogAsync(281);
 // convert logStream to byte[]
-
-byte[] buffer = new byte[logStream.Length];
-// Read the entire stream into the byte array
-await logStream.ReadExactlyAsync(buffer, 0, (int)logStream.Length);
-////await File.WriteAllBytesAsync(@"C:\temp\log_281.txt", buffer);
 
 var odata = await client.History.ODataAsync(new ODataFilter { Filter = "triggerid eq 'manual'", Select = "jobname,jobid" });
 Console.WriteLine(odata);

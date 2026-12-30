@@ -13,17 +13,17 @@ internal class JobB : BaseJob
     {
     }
 
-    public override async Task ExecuteJob(IJobExecutionContext context)
+    public override async ValueTask ExecuteJob(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         for (var i = 0; i < 50; i++)
         {
-            if (context.CancellationToken.IsCancellationRequested)
+            if (cancellationToken.IsCancellationRequested)
             {
                 Logger.LogCritical("Cancel!!!!");
                 break;
             }
             Logger.LogInformation("N: {I}", i);
-            await Task.Delay(500, context.CancellationToken);
+            await Task.Delay(500, cancellationToken);
         }
     }
 

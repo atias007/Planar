@@ -17,5 +17,7 @@
 #endif
 
         public long? LastDays { get; set; }
+
+        public HistoryStatusMembers? Status { get; set; }
     }
 }

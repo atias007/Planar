@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Planar.Job;
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace TestAction
@@ -19,17 +20,17 @@ namespace TestAction
         {
         }
 
-        public override async Task ExecuteJob(IJobExecutionContext context)
+        public override async ValueTask ExecuteJob(IJobExecutionContext context, CancellationToken cancellationToken = default)
         {
             Logger.LogInformation("Start Exist...");
             await Task.Delay(3_000);
-            await base.RaiseCustomEventAsync(CustomMonitorEvents.CustomEvent1, "This is demo custom event");
+            RaiseCustomEvent(CustomMonitorEvents.CustomEvent1, "This is demo custom event");
             if (Value == 100.1)
             {
                 for (int i = 0; i < 130; i++)
                 {
-                    await UpdateProgressAsync(i, 130);
-                    await SetEffectedRowsAsync(i + 1);
+                    UpdateProgress(i, 130);
+                    SetEffectedRows(i + 1);
 
                     if (i % 10 == 0)
                     {
@@ -45,7 +46,7 @@ namespace TestAction
             }
             else
             {
-                await SetEffectedRowsAsync(DateTime.Now.Second);
+                SetEffectedRows(DateTime.Now.Second);
             }
 
             var greetings = Configuration.GetValue<string>("JobSet1");

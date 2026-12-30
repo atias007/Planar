@@ -15,7 +15,7 @@ public class TriggerDetailsProfile : Profile
     {
     }
 
-    public TriggerDetailsProfile(ISchedulerFactory schedulerFactory, JobKeyHelper jobKeyHelper)
+    public TriggerDetailsProfile(JobKeyHelper jobKeyHelper)
     {
         CreateMap<ITrigger, PausedTriggerDetails>()
             .Include<ITrigger, TriggerDetails>()
@@ -36,19 +36,19 @@ public class TriggerDetailsProfile : Profile
             .ForMember(t => t.End, map => map.MapFrom(s => GetDateTime(s.EndTimeUtc)))
             .ForMember(t => t.Start, map => map.MapFrom(s => GetDateTime(s.StartTimeUtc)))
             .ForMember(t => t.FinalFire, map => map.MapFrom(s => GetDateTime(s.FinalFireTimeUtc)))
-            .ForMember(t => t.MayFireAgain, map => map.MapFrom(s => s.GetMayFireAgain()))
-            .ForMember(t => t.NextFireTime, map => map.MapFrom(s => GetDateTime(s.GetNextFireTimeUtc())))
-            .ForMember(t => t.PreviousFireTime, map => map.MapFrom(s => GetDateTime(s.GetPreviousFireTimeUtc())))
+            .ForMember(t => t.MayFireAgain, map => map.MapFrom(s => s.MayFireAgain))
+            .ForMember(t => t.NextFireTime, map => map.MapFrom(s => GetDateTime(s.NextFireTimeUtc)))
+            .ForMember(t => t.PreviousFireTime, map => map.MapFrom(s => GetDateTime(s.PreviousFireTimeUtc)))
             .ForMember(t => t.DataMap, map => map.MapFrom(s => Global.ConvertDataMapToDictionary(s.JobDataMap)));
 
         CreateMap<ISimpleTrigger, SimpleTriggerDetails>()
-            .ForMember(t => t.MisfireBehavior, map => map.MapFrom(s => GetMisfireInstructionNameForSimpleTrigger(s.MisfireInstruction)))
+            .ForMember(t => t.MisfireBehavior, map => map.MapFrom(s => GetMisfireInstructionNameForSimpleTrigger(s.MisfireInstructionCode)))
             .ForMember(t => t.RepeatCount, map => map.MapFrom(s => s.RepeatCount < 0 ? (int?)null : s.RepeatCount));
 
         CreateMap<ICronTrigger, CronTriggerDetails>()
             .ForMember(t => t.CronExpression, map => map.MapFrom(s => s.CronExpressionString))
             .ForMember(t => t.CronDescription, map => map.MapFrom(s => GetCronDescription(s.CronExpressionString)))
-            .ForMember(t => t.MisfireBehavior, map => map.MapFrom(s => GetMisfireInstructionNameForCronTrigger(s.MisfireInstruction)));
+            .ForMember(t => t.MisfireBehavior, map => map.MapFrom(s => GetMisfireInstructionNameForCronTrigger(s.MisfireInstructionCode)));
     }
 
     internal static string GetCronDescription(string? expression)
@@ -78,7 +78,7 @@ public class TriggerDetailsProfile : Profile
         return value switch
         {
             -1 => "Ignore Misfire Policy",
-            0 => "Instruction Not Set",
+            0 => "Auto",
             1 => "Fire Now",
             2 => "Now With Existing Repeat Count",
             3 => "Now With Remaining Repeat Count",
@@ -93,7 +93,7 @@ public class TriggerDetailsProfile : Profile
         return value switch
         {
             -1 => "Ignore Misfire Policy",
-            0 => "Instruction Not Set",
+            0 => "Auto",
             1 => "Fire Once Now",
             2 => "Do Nothing",
             _ => "Unknown",

@@ -23,31 +23,31 @@ public sealed class ClusterHealthCheckJob : SystemJob, IJob
         _logger = _serviceProvider.GetRequiredService<ILogger<ClusterHealthCheckJob>>();
     }
 
-    public async Task Execute(IJobExecutionContext context)
+    public async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
-        await SafeDoWork(context);
+        await SafeDoWork(context, cancellationToken);
     }
 
-    private async Task SafeDoWork(IJobExecutionContext context)
+    private async Task SafeDoWork(IJobExecutionContext context, CancellationToken cancellationToken)
     {
         try
         {
-            await DoWork();
+            await DoWork(cancellationToken);
             SafeSetLastRun(context, _logger);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "fail check health of cluster: {Message}", ex.Message);
-            _monitorUtil.Scan(MonitorEvents.ClusterHealthCheckFail, context, ex, context.CancellationToken);
+            _monitorUtil.Scan(MonitorEvents.ClusterHealthCheckFail, context, ex, cancellationToken);
         }
     }
 
-    private async Task DoWork()
+    private async Task DoWork(CancellationToken cancellationToken)
     {
         if (AppSettings.Cluster.Clustering)
         {
             var util = _serviceProvider.GetRequiredService<ClusterUtil>();
-            await util.HealthCheckWithUpdate();
+            await util.HealthCheckWithUpdate(cancellationToken);
         }
     }
 

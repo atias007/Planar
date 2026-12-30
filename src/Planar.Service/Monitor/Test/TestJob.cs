@@ -8,7 +8,7 @@ namespace Planar.Service.Monitor.Test
     {
         public TestJob()
         {
-            IDictionary<string, object> dict = new Dictionary<string, object>
+            IDictionary<string, object?> dict = new Dictionary<string, object?>
             {
                 { Consts.JobId, "fis4enyy1yp" },
                 {Consts.Author, "Some Author" }
@@ -21,7 +21,7 @@ namespace Planar.Service.Monitor.Test
 
         public string Description => "This is test job";
 
-        public Type JobType => typeof(TestJob);
+        public Quartz.JobType JobType => typeof(TestJob);
 
         public JobDataMap JobDataMap { get; set; }
 
@@ -38,9 +38,9 @@ namespace Planar.Service.Monitor.Test
             return this;
         }
 
-        public JobBuilder GetJobBuilder()
+        public IJobDetail WithJobData(JobDataMap jobDataMap)
         {
-            throw new NotImplementedException();
+            return this;
         }
     }
 }

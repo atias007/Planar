@@ -14,20 +14,21 @@ namespace Planar;
 public partial class RestJob(
     ILogger logger,
     IJobPropertyDataLayer dataLayer,
+    IJobHistoryPersistenceDataLayer historyDal,
     Lazy<IJobResourceDataLayer> resourceDal,
     JobMonitorUtil jobMonitorUtil,
-    IClusterUtil clusterUtil) : BaseCommonJob<RestJobProperties>(logger, dataLayer, jobMonitorUtil, clusterUtil)
+    IClusterUtil clusterUtil) : BaseCommonJob<RestJobProperties>(logger, dataLayer, historyDal, jobMonitorUtil, clusterUtil)
 {
-    public override async Task Execute(Quartz.IJobExecutionContext context)
+    public override async ValueTask Execute(Quartz.IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         try
         {
-            await Initialize(context);
+            await Initialize(context, cancellationToken);
             ValidateRestJob();
             var resources = await ValidateResources(Properties, resourceDal);
-            _ = SafeStartMonitorDuration(context);
-            var task = ExecuteRest(context, resources);
-            await WaitForJobTask(context, task);
+            _ = SafeStartMonitorDuration(context, ExecutionCancellationToken);
+            var task = ExecuteRest(context, resources, ExecutionCancellationToken);
+            await WaitForJobTask(context, task, ExecutionCancellationToken);
             StopMonitorDuration();
         }
         catch (Exception ex)
@@ -40,7 +41,7 @@ public partial class RestJob(
         }
     }
 
-    private async Task ExecuteRest(Quartz.IJobExecutionContext context, IReadOnlyDictionary<string, string> resources)
+    private async Task ExecuteRest(Quartz.IJobExecutionContext context, IReadOnlyDictionary<string, string> resources, CancellationToken cancellationToken)
     {
         var options = InitializeOptions(context);
         SetProxy(options);
@@ -54,7 +55,7 @@ public partial class RestJob(
         // Execute Rest
         var stopwatch = new Stopwatch();
         stopwatch.Start();
-        var response = await client.ExecuteAsync(request, ExecutionCancellationToken);
+        var response = await client.ExecuteAsync(request, cancellationToken);
         stopwatch.Stop();
 
         LogExecution(stopwatch, response);

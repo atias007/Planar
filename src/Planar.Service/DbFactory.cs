@@ -12,16 +12,16 @@ namespace Planar.Service;
 
 internal static class DbFactory
 {
-    public static void QuartzUsePersistentStore(SchedulerBuilder.PersistentStoreOptions configure)
+    public static void QuartzUsePersistentStore(IPersistentStoreBuilder builder)
     {
         switch (AppSettings.Database.ProviderName)
         {
             case DbProviders.SqlServer:
-                configure.UseSqlServer(AppSettings.Database.ConnectionString ?? string.Empty);
+                builder.UseSqlServer(AppSettings.Database.ConnectionString ?? string.Empty);
                 break;
 
             case DbProviders.Sqlite:
-                configure.UseMicrosoftSQLite(AppSettings.Database.ConnectionString ?? string.Empty);
+                builder.UseSqlite(AppSettings.Database.ConnectionString ?? string.Empty);
                 break;
 
             default:
@@ -113,6 +113,7 @@ internal static class DbFactory
 
                 services.AddScopedWithLazy<IJobResourceDataLayer, ResourceDataSqlServer>();
                 services.AddScoped<IJobPropertyDataLayer, JobDataSqlServer>();
+                services.AddScoped<IJobHistoryPersistenceDataLayer, HistoryDataSqlServer>();
                 services.AddScoped<IGroupDataLayer, GroupDataSqlServer>();
                 services.AddScoped<IMonitorDurationDataLayer, MonitorDataSqlServer>();
                 break;
@@ -131,6 +132,7 @@ internal static class DbFactory
 
                 services.AddScopedWithLazy<IJobResourceDataLayer, ResourceDataSqlite>();
                 services.AddScoped<IJobPropertyDataLayer, JobDataSqlite>();
+                services.AddScoped<IJobHistoryPersistenceDataLayer, HistoryDataSqlite>();
                 services.AddScoped<IGroupDataLayer, GroupDataSqlite>();
                 services.AddScoped<IMonitorDurationDataLayer, MonitorDataSqlite>();
                 break;

@@ -15,12 +15,6 @@ public class UserCliActions : BaseCliAction<UserCliActions>
 {
     private const string c_user = "user";
 
-    [Action("apply")]
-    public static async Task<CliActionResponse> Apply(CliApplyRequest request, CancellationToken cancellationToken = default)
-    {
-        return await Apply(c_user, request, cancellationToken);
-    }
-
     [Action("add")]
     [NullRequest]
     public static async Task<CliActionResponse> AddUser(CliAddUserRequest request, CancellationToken cancellationToken = default)

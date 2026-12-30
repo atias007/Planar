@@ -1,17 +1,25 @@
-﻿job type: PlanarJob
+﻿kind: Job
+version: 1.0.0
+job type: PlanarJob
 name: LongRunningJob
 description: Long running task test (inc. cancel request)
 durable: true
 concurrent: false
+
 job data:
   Message: This is long running task
   Value: 100.1
   MaxId: 100
+
 properties:
-  filename: LongRunningJob.exe
+  invoke method: process
+  encrypt payload: false
+  process:
+    filename: LongRunningJob\LongRunningJob.exe
+
 simple triggers:
 - name: every-minute-trigger
   interval: 00:05:00
-  misfire behaviour: FireNow
-  timeout: 00:00:30
+  misfire behavior: FireNow
+  timeout: 00:05:00
 

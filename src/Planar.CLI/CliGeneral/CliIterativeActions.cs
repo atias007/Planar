@@ -2,6 +2,7 @@
 using Planar.CLI.CliGeneral;
 using Planar.CLI.Entities;
 using Spectre.Console;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -54,24 +55,23 @@ public static class CliIterativeActions
     {
         var refreshResult = await JobCliActions.GetRunningJobsInner(param, cancellationToken);
         var newData = refreshResult.Item1;
-        var existsData = table.DataSource as List<string>;
-        if (newData == null || existsData == null) { return true; }
+        if (table.DataSource is not List<string> existsData || newData == null) { return true; }
 
         // set completed rows
         for (int i = 0; i < existsData.Count; i++)
         {
             var fireInstanceId = existsData[i];
-            var index = newData.FindIndex(r => r.FireInstanceId == fireInstanceId);
+            var index = newData.FindIndex(r => string.Equals(r.FireInstanceId, fireInstanceId, StringComparison.OrdinalIgnoreCase));
             if (index == -1)
             {
                 UpdateCompletedTableRow(table.Table, i);
             }
         }
 
-        // add & update existsing rows
+        // add & update existing rows
         foreach (var item in newData)
         {
-            var index = existsData.FindIndex(r => r == item.FireInstanceId);
+            var index = existsData.FindIndex(r => string.Equals(r, item.FireInstanceId, StringComparison.OrdinalIgnoreCase));
             if (index == -1)
             {
                 AddTableRow(table.Table, item);

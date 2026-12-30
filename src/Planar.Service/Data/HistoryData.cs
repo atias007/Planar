@@ -12,20 +12,21 @@ using System.Data.Common;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using static Microsoft.EntityFrameworkCore.DbLoggerCategory;
 
 namespace Planar.Service.Data;
 
-public interface IHistoryData : IBaseDataLayer
+public interface IHistoryData : IBaseDataLayer, IJobHistoryPersistenceDataLayer
 {
-    Task ClearHistoryLastLogs(IEnumerable<string> jobIds);
+    Task ClearHistoryLastLogs(IEnumerable<string> jobIds, CancellationToken cancellationToken);
 
-    Task ClearJobHistory(string jobId);
+    Task ClearJobHistory(string jobId, CancellationToken cancellationToken);
 
-    Task ClearJobHistory(IEnumerable<string> jobIds);
+    Task ClearJobHistory(IEnumerable<string> jobIds, CancellationToken cancellationToken);
 
-    Task<int> ClearJobLogTable(int overDays, int batchSize);
+    Task<int> ClearJobLogTable(int overDays, int batchSize, CancellationToken cancellationToken);
 
-    Task<int> ClearJobLogTable(string jobId, int overDays, int batchSize);
+    Task<int> ClearJobLogTable(string jobId, int overDays, int batchSize, CancellationToken cancellationToken);
 
     Task CreateJobInstanceLog(JobInstanceLog log);
 
@@ -59,19 +60,17 @@ public interface IHistoryData : IBaseDataLayer
 
     Task<int> GetHistoryStatusById(long id);
 
-    Task<(IEnumerable<HistorySummary>, int)> GetHistorySummary(GetSummaryRequest request);
+    Task<(IEnumerable<HistorySummary>, int)> GetHistorySummary(GetSummaryRequest request, CancellationToken cancellationToken = default);
 
-    Task<PagingResponse<HistoryLastLog>> GetLastHistoryCallForJob(GetLastHistoryCallForJobRequest request);
+    Task<PagingResponse<HistoryLastLog>> GetLastHistoryCallForJob(GetLastHistoryCallForJobRequest request, CancellationToken cancellationToken);
 
-    Task<IEnumerable<string>> GetLastHistoryJobIds();
+    Task<IEnumerable<string>> GetLastHistoryJobIds(CancellationToken cancellationToken);
 
     Task<LastInstanceId?> GetLastInstanceId(JobKey jobKey, DateTime invokeDateTime, CancellationToken cancellationToken);
 
     Task<bool> IsHistoryExists(long id);
 
     Task MergeHistoryLastLog(HistoryLastLog log);
-
-    Task PersistJobInstanceData(JobInstanceLog log);
 
     Task SetAnomaly(JobInstanceLog jobInstance);
 
@@ -92,7 +91,7 @@ public class HistoryData(PlanarContext context) : BaseDataLayer(context)
 {
 #pragma warning disable S3776 // Cognitive Complexity of methods should not be too high
 
-    public async Task<(IEnumerable<HistorySummary>, int)> GetHistorySummary(GetSummaryRequest request)
+    public async Task<(IEnumerable<HistorySummary>, int)> GetHistorySummary(GetSummaryRequest request, CancellationToken cancellationToken = default)
 #pragma warning restore S3776 // Cognitive Complexity of methods should not be too high
     {
         var fromDate = request.FromDate;
@@ -121,19 +120,19 @@ public class HistoryData(PlanarContext context) : BaseDataLayer(context)
             .ThenBy(item => item.JobName)
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         // Second SQL Query (converted to LINQ) - Counting the total number of groups
         var totalRuns = await _context.JobInstanceLogs
             .Where(log => (fromDate == null || log.StartDate > fromDate) &&
                           (toDate == null || log.StartDate <= toDate))
             .GroupBy(log => new { log.JobId, log.JobName, log.JobGroup, log.JobType })
-            .CountAsync();
+            .CountAsync(cancellationToken);
 
         return (summary, totalRuns);
     }
 
-    public async Task<int> ClearJobLogTable(int overDays, int batchSize)
+    public async Task<int> ClearJobLogTable(int overDays, int batchSize, CancellationToken cancellationToken)
     {
         var referenceDate = DateTime.Now.Date.AddDays(-overDays);
         _context.Database.SetCommandTimeout(600); // 10 minutes
@@ -141,12 +140,12 @@ public class HistoryData(PlanarContext context) : BaseDataLayer(context)
             .Where(l => l.StartDate < referenceDate)
             .OrderBy(l => l.Id)
             .Take(batchSize)
-            .ExecuteDeleteAsync();
+            .ExecuteDeleteAsync(cancellationToken);
 
         return result;
     }
 
-    public async Task<int> ClearJobLogTable(string jobId, int overDays, int batchSize)
+    public async Task<int> ClearJobLogTable(string jobId, int overDays, int batchSize, CancellationToken cancellationToken)
     {
         var referenceDate = DateTime.Now.Date.AddDays(-overDays);
         _context.Database.SetCommandTimeout(600); // 10 minutes
@@ -154,34 +153,34 @@ public class HistoryData(PlanarContext context) : BaseDataLayer(context)
             .Where(l => l.StartDate < referenceDate && l.JobId == jobId)
             .OrderBy(l => l.Id)
             .Take(batchSize)
-            .ExecuteDeleteAsync();
+            .ExecuteDeleteAsync(cancellationToken);
 
         return result;
     }
 
-    public async Task ClearHistoryLastLogs(IEnumerable<string> jobIds)
+    public async Task ClearHistoryLastLogs(IEnumerable<string> jobIds, CancellationToken cancellationToken)
     {
         await _context.HistoryLastLogs
             .Where(h => jobIds.Contains(h.JobId))
-            .ExecuteDeleteAsync();
+            .ExecuteDeleteAsync(cancellationToken);
     }
 
-    public async Task ClearJobHistory(string jobId)
+    public async Task ClearJobHistory(string jobId, CancellationToken cancellationToken)
     {
         await _context.JobInstanceLogs
             .Where(l => l.JobId == jobId)
-            .ExecuteDeleteAsync();
+            .ExecuteDeleteAsync(cancellationToken);
 
         await _context.HistoryLastLogs
             .Where(l => l.JobId == jobId)
-            .ExecuteDeleteAsync();
+            .ExecuteDeleteAsync(cancellationToken);
     }
 
-    public async Task ClearJobHistory(IEnumerable<string> jobIds)
+    public async Task ClearJobHistory(IEnumerable<string> jobIds, CancellationToken cancellationToken)
     {
         await _context.JobInstanceLogs
             .Where(h => jobIds.Contains(h.JobId))
-            .ExecuteDeleteAsync();
+            .ExecuteDeleteAsync(cancellationToken);
     }
 
     public async Task CreateJobInstanceLog(JobInstanceLog log)
@@ -484,7 +483,7 @@ public class HistoryData(PlanarContext context) : BaseDataLayer(context)
         return result;
     }
 
-    public async Task<PagingResponse<HistoryLastLog>> GetLastHistoryCallForJob(GetLastHistoryCallForJobRequest request)
+    public async Task<PagingResponse<HistoryLastLog>> GetLastHistoryCallForJob(GetLastHistoryCallForJobRequest request, CancellationToken cancellationToken)
     {
         var last = _context.HistoryLastLogs.AsNoTracking();
         if (request.JobId.HasValue()) { last = last.Where(l => l.JobId == request.JobId); }
@@ -496,19 +495,24 @@ public class HistoryData(PlanarContext context) : BaseDataLayer(context)
             last = last.Where(l => l.StartDate >= referenceDate);
         }
 
+        if (request.Status != null)
+        {
+            last = last.Where(l => l.Status == (int)request.Status);
+        }
+
         var result = await last
             .OrderByDescending(l => l.StartDate)
-            .ToPagingListAsync(request);
+            .ToPagingListAsync(request, cancellationToken);
 
         return result;
     }
 
-    public async Task<IEnumerable<string>> GetLastHistoryJobIds()
+    public async Task<IEnumerable<string>> GetLastHistoryJobIds(CancellationToken cancellationToken)
     {
         return await _context.HistoryLastLogs
           .Select(l => l.JobId)
           .Distinct()
-          .ToListAsync();
+          .ToListAsync(cancellationToken);
     }
 
     public async Task<LastInstanceId?> GetLastInstanceId(JobKey jobKey, DateTime invokeDateTime, CancellationToken cancellationToken)
@@ -547,15 +551,15 @@ public class HistoryData(PlanarContext context) : BaseDataLayer(context)
         await _context.SaveChangesAsync();
     }
 
-    public async Task PersistJobInstanceData(JobInstanceLog log)
+    public async Task PersistJobInstanceData(string instanceId, string log, string? exception, int duration, CancellationToken cancellationToken)
     {
         await _context.JobInstanceLogs
-            .Where(l => l.InstanceId == log.InstanceId && l.Status == -1)
+            .Where(l => l.InstanceId == instanceId && l.Status == -1)
             .ExecuteUpdateAsync(u => u
-                .SetProperty(l => l.Log, log.Log)
-                .SetProperty(l => l.Exception, log.Exception)
-                .SetProperty(l => l.Duration, log.Duration)
-                );
+                .SetProperty(l => l.Log, log)
+                .SetProperty(l => l.Exception, exception)
+                .SetProperty(l => l.Duration, duration)
+                , cancellationToken);
     }
 
     public async Task SetAnomaly(JobInstanceLog jobInstance)

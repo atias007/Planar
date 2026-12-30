@@ -19,12 +19,6 @@ public class ResourceCliActions : BaseCliAction<ResourceCliActions>
 {
     private const string c_resource = "resource";
 
-    [Action("apply")]
-    public static async Task<CliActionResponse> Apply(CliApplyRequest request, CancellationToken cancellationToken = default)
-    {
-        return await Apply(c_resource, request, cancellationToken);
-    }
-
     [Action("load-file")]
     [NullRequest]
     public static async Task<CliActionResponse> LoadResourceFile(CliLoadResourceFileRequest request, CancellationToken cancellationToken = default)

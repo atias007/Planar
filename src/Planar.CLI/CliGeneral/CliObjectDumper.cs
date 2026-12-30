@@ -7,6 +7,7 @@ using System.Collections;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using static System.Net.Mime.MediaTypeNames;
 
 namespace Planar.CLI.CliGeneral;
 
@@ -35,11 +36,11 @@ internal static class CliObjectDumper
             return;
         }
 
-        var table = GetRenderableTable(obj);
+        var table = GetRenderedTable(obj);
         console.Write(table);
     }
 
-    public static Renderable GetRenderableTable(object? obj)
+    public static Renderable GetRenderedTable(object? obj)
     {
         if (obj == null) { return new Markup(string.Empty); }
 
@@ -50,9 +51,9 @@ internal static class CliObjectDumper
         foreach (var p in properties)
         {
             var value = p.GetValue(obj);
-            var r1 = GetRenderableMarkupName(p);
+            var r1 = GetRenderedMarkupName(p);
             if (r1 == null) { continue; }
-            var r2 = GetRenderableMarkupValue(value, p);
+            var r2 = GetRenderedMarkupValue(value, p);
             table.AddRow(r1, r2);
         }
 
@@ -60,16 +61,28 @@ internal static class CliObjectDumper
         return table;
     }
 
-    private static Markup? GetRenderableMarkupName(PropertyInfo propertyInfo)
+    private static Markup? GetRenderedMarkupName(PropertyInfo propertyInfo)
     {
         var attr = propertyInfo.GetCustomAttribute<DisplayFormatAttribute>();
         if (attr?.Hide ?? false) { return null; }
 
         var display = string.IsNullOrWhiteSpace(attr?.DisplayName) ? propertyInfo.Name.SplitWords() : attr.DisplayName;
-        return new Markup($"[grey74]{display}[/]");
+
+        var color = "grey74";
+
+        if (attr?.SpecialFormat == SpecialFormat.Warning)
+        {
+            color = CliFormat.WarningColor;
+        }
+        else if (attr?.SpecialFormat == SpecialFormat.Error)
+        {
+            color = CliFormat.ErrorColor; 
+        }
+
+        return new Markup($"[{color}]{display}[/]");
     }
 
-    private static IRenderable GetRenderableMarkupValue(object? value, PropertyInfo propertyInfo)
+    private static IRenderable GetRenderedMarkupValue(object? value, PropertyInfo propertyInfo)
     {
         if (value == null)
         {
@@ -90,9 +103,9 @@ internal static class CliObjectDumper
             table.AddColumns("key", "value");
             foreach (var item in dict.Keys)
             {
-                var dkey = Convert.ToString(item) ?? string.Empty;
-                var dvalue = Convert.ToString(dict[item]) ?? string.Empty;
-                table.AddRow(dkey, dvalue);
+                var d_key = Convert.ToString(item) ?? string.Empty;
+                var d_value = Convert.ToString(dict[item]) ?? string.Empty;
+                table.AddRow(d_key, d_value);
             }
 
             return table;
@@ -108,8 +121,8 @@ internal static class CliObjectDumper
             foreach (var item in list)
             {
                 counter++;
-                var dvalue = Convert.ToString(item) ?? string.Empty;
-                table.AddRow(dvalue);
+                var d_value = Convert.ToString(item) ?? string.Empty;
+                table.AddRow(d_value);
             }
 
             if (counter == 0)
@@ -121,25 +134,35 @@ internal static class CliObjectDumper
             return table;
         }
 
-        var text = GetRenderableString(value, propertyInfo);
+        var text = GetRenderedString(value, propertyInfo);
         return new Markup(text);
     }
 
-    private static string GetRenderableString(object value, PropertyInfo propertyInfo)
-    {
-        var simpleTypes = new Type[] { typeof(byte), typeof(byte?), typeof(int), typeof(int?), typeof(short), typeof(short?), typeof(byte), typeof(byte?), typeof(long), typeof(bool), typeof(bool?) };
-        var dateTypes = new Type[] { typeof(DateTime), typeof(DateTime?) };
-        var timeSpanTypes = new Type[] { typeof(TimeSpan), typeof(TimeSpan?) };
+    private readonly static Type[] simpleTypes = { typeof(byte), typeof(byte?), typeof(int), typeof(uint), typeof(ushort), typeof(ulong), typeof(int?), typeof(short), typeof(short?), typeof(byte), typeof(byte?), typeof(long), typeof(bool), typeof(bool?) };
+    private readonly static Type[] dateTypes = { typeof(DateTime), typeof(DateTime?) };
+    private readonly static Type[] timeSpanTypes = { typeof(TimeSpan), typeof(TimeSpan?) };
 
+#pragma warning disable S3776 // Cognitive Complexity of methods should not be too high
+
+    private static string GetRenderedString(object value, PropertyInfo propertyInfo)
+#pragma warning restore S3776 // Cognitive Complexity of methods should not be too high
+    {
         var vt = propertyInfo.PropertyType;
         var attr = propertyInfo.GetCustomAttribute<DisplayFormatAttribute>();
         var specialFormat = attr == null ? SpecialFormat.None : attr.SpecialFormat;
+
+        if (vt.IsEnum)
+        {
+            var text = value.ToString();
+            return $"{text.EscapeMarkup()}";
+        }
+
         if (vt == typeof(string))
         {
             var text = value.ToString();
             if (attr?.MaximumChars > 0 && text?.Length > attr?.MaximumChars)
             {
-                text = string.Concat(text.AsSpan(0, attr.MaximumChars), $"\r\n…\r\n(this property display only top {attr?.MaximumChars:N0} charecters)");
+                text = string.Concat(text.AsSpan(0, attr.MaximumChars), $"\r\n…\r\n(this property display only top {attr?.MaximumChars:N0} characters)");
             }
 
             if (specialFormat == SpecialFormat.Log)

@@ -1,5 +1,7 @@
 ﻿using CloudNative.CloudEvents;
+using CommonJob;
 using FluentValidation;
+using Grpc.Core;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,12 +17,11 @@ using Planar.Service.Model;
 using Planar.Service.Monitor;
 using Planar.Service.Reports;
 using Quartz;
-using Quartz.Impl.Matchers;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Net.Http;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using YamlDotNet.Serialization;
@@ -61,7 +62,7 @@ public partial class JobDomain(
 
             // Reschedule job
             MonitorUtil.Lock(info.JobKey, lockSeconds: 3, MonitorEvents.JobAdded, MonitorEvents.JobPaused);
-            await scheduler.ScheduleJob(info.JobDetails, triggers, true);
+            await scheduler.ScheduleJob(info.JobDetails, triggers, ScheduleJobOptions.Replacing);
             AuditJobSafe(info.JobKey, $"clear job data. {keyCount} key(s)");
         }
         finally
@@ -118,7 +119,7 @@ public partial class JobDomain(
 
             // Reschedule job
             MonitorUtil.Lock(info.JobKey, lockSeconds: 3, MonitorEvents.JobAdded, MonitorEvents.JobPaused);
-            await scheduler.ScheduleJob(info.JobDetails, triggers, true);
+            await scheduler.ScheduleJob(info.JobDetails, triggers, ScheduleJobOptions.Replacing);
             AuditJobSafe(info.JobKey, description, new { value = new_value });
         }
         finally
@@ -171,7 +172,7 @@ public partial class JobDomain(
         {
             // Reschedule job
             MonitorUtil.Lock(request.JobDetail.Key, lockSeconds: 3, MonitorEvents.JobAdded, MonitorEvents.JobPaused);
-            await scheduler.ScheduleJob(request.JobDetail, request.Triggers, true);
+            await scheduler.ScheduleJob(request.JobDetail, request.Triggers, ScheduleJobOptions.Replacing);
             foreach (var item in info)
             {
                 if (item.TriggerKey != null)
@@ -233,7 +234,8 @@ public partial class JobDomain(
         if (info.JobDetails == null) { return; }
 
         ValidateDataKeyExists(info.JobDetails, key, id);
-        var auditValue = PlanarConvert.ToString(info.JobDetails.JobDataMap[key]);
+        info.JobDetails.JobDataMap.TryGetValue(key, out object? value);
+        var auditValue = PlanarConvert.ToString(value);
         info.JobDetails.JobDataMap.Remove(key);
 
         var pausedTriggers = await GetPausedTriggers(info.JobKey);
@@ -246,7 +248,7 @@ public partial class JobDomain(
 
             // Reschedule job
             MonitorUtil.Lock(info.JobKey, lockSeconds: 3, MonitorEvents.JobAdded, MonitorEvents.JobPaused);
-            await scheduler.ScheduleJob(info.JobDetails, triggers, true);
+            await scheduler.ScheduleJob(info.JobDetails, triggers, ScheduleJobOptions.Replacing);
 
             AuditJobSafe(info.JobKey, $"remove job data with key '{key}'", new { value = auditValue?.Trim() });
         }
@@ -298,11 +300,11 @@ public partial class JobDomain(
 
         // build & validate request for kind: job
         var jobRequests = jobYamls.Select(y => GetJobDynamicRequest(y.Value)).ToList();
-        ValidateDuplicateApplyRequests(jobRequests, r => new JobKey(r.Name, r.Group), kind1, "key");
+        ValidateDuplicateApplyRequests(jobRequests, r => new JobKey(r.Name, r.Group ?? JobKey.DefaultGroup), kind1, "key");
 
         // build & validate request for kind: job data
         var dataRequests = await GetApplyEntities<JobDataRequest>(jobDataYamls, kind2, httpContext.RequestAborted);
-        ValidateDuplicateApplyRequests(dataRequests, r => new JobKey(r.JobName, r.JobGroup), kind2, "job group/name");
+        ValidateDuplicateApplyRequests(dataRequests, r => new JobKey(r.JobName, r.JobGroup ?? JobKey.DefaultGroup), kind2, "job group/name");
         ValidateJobDataRequest(dataRequests);
         await FillDetails(dataRequests, httpContext.RequestAborted);
 
@@ -335,7 +337,7 @@ public partial class JobDomain(
             var jobDetails = await JobKeyHelper.ValidateJobExists(jobKey);
             dataRequest.JobDetail = jobDetails;
 
-            var scheduler = await GetScheduler();
+            var scheduler = await GetScheduler(cancellationToken);
             if (dataRequest.TriggersData.Count == 0) { continue; }
             var triggers = await scheduler.GetTriggersOfJob(jobKey, cancellationToken);
             dataRequest.Triggers = triggers;
@@ -472,12 +474,8 @@ public partial class JobDomain(
     public async Task<bool> Cancel(FireInstanceIdRequest request)
     {
         var stop = await SchedulerUtil.StopRunningJob(request.FireInstanceId);
-        if (AppSettings.Cluster.Clustering && !stop)
-        {
-            stop = await ClusterUtil.StopRunningJob(request.FireInstanceId);
-        }
 
-        if (!stop && !await SchedulerUtil.IsRunningInstanceExistOnLocal(request.FireInstanceId))
+        if (!stop)
         {
             throw new RestNotFoundException($"instance id '{request.FireInstanceId}' is not running");
         }
@@ -516,7 +514,7 @@ public partial class JobDomain(
         return result;
     }
 
-    public async Task<PagingResponse<JobBasicDetails>> GetAll(GetAllJobsRequest request)
+    public async Task<PagingResponse<JobBasicDetails>> GetAll(GetAllJobsRequest request, CancellationToken cancellationToken)
     {
         var resolver = Resolve<JobDetailsResolver>();
         IEnumerable<IJobDetail> jobs = (request.JobCategory switch
@@ -530,7 +528,7 @@ public partial class JobDomain(
         if (!string.IsNullOrEmpty(request.JobType))
         {
             jobs = jobs
-                .Where(r => string.Equals(SchedulerUtil.GetJobTypeName(r.JobType), request.JobType, StringComparison.OrdinalIgnoreCase));
+                .Where(r => string.Equals(SchedulerUtil.GetJobTypeName(r.JobType.Type), request.JobType, StringComparison.OrdinalIgnoreCase));
         }
 
         // filter by search
@@ -546,7 +544,7 @@ public partial class JobDomain(
 
         // fill IsActive property
         var jobList = jobs
-            .Select(async j => await MapJobDetailsSlim(j))
+            .Select(async j => await MapJobDetailsSlim(j, cancellationToken))
             .Select(t => t.Result);
 
         // filter by active
@@ -562,15 +560,17 @@ public partial class JobDomain(
             }
         }
 
+        var final = jobList.ToList();
+
         // paging & order by
-        var result = jobList
+        var result = final
             .Select(j => j)
             .OrderBy(j => j.Group)
             .ThenBy(j => j.Name)
             .SetPaging(request)
             .ToList();
 
-        return new PagingResponse<JobBasicDetails>(request, result, jobList.Count());
+        return new PagingResponse<JobBasicDetails>(request, result, final.Count);
     }
 
     public async Task<PagingResponse<JobAuditDto>> GetAudits(PagingRequest request)
@@ -580,10 +580,10 @@ public partial class JobDomain(
         return result;
     }
 
-    public async Task<IEnumerable<JobAuditDto>> GetAuditsForReport(DateScope dateScope)
+    public async Task<IEnumerable<JobAuditDto>> GetAuditsForReport(DateScope dateScope, CancellationToken cancellationToken)
     {
         var query = DataLayer.GetAuditsForReport(dateScope);
-        var result = await Mapper.ProjectTo<JobAuditDto>(query).ToListAsync();
+        var result = await Mapper.ProjectTo<JobAuditDto>(query).ToListAsync(cancellationToken);
         return result;
     }
 
@@ -734,7 +734,7 @@ public partial class JobDomain(
         {
             var result = await dal.GetLastInstanceId(jobKey, invokeDate, cancellationToken);
             if (result != null) { return result; }
-            if (i % 10 == 0)
+            if (i % 10 == 9)
             {
                 var running = await GetRunning();
                 var exists = running.Exists(d => d.Id == id || string.Equals($"{d.Group}.{d.Name}", id, StringComparison.OrdinalIgnoreCase));
@@ -760,7 +760,7 @@ public partial class JobDomain(
         {
             var state = await scheduler.GetTriggerState(t.Key);
             if (state == TriggerState.Paused) { continue; }
-            var next = t.GetNextFireTimeUtc();
+            var next = t.NextFireTimeUtc;
             if (next == null) { continue; }
             var nextDate = next.Value.LocalDateTime;
             if (result == null || nextDate < result)
@@ -780,7 +780,7 @@ public partial class JobDomain(
         DateTime? result = null;
         foreach (var t in triggers)
         {
-            var prev = t.GetPreviousFireTimeUtc();
+            var prev = t.PreviousFireTimeUtc;
             if (prev == null) { continue; }
             var prevDate = prev.Value.LocalDateTime;
             if (result == null || prevDate > result)
@@ -795,17 +795,6 @@ public partial class JobDomain(
     public async Task<List<RunningJobDetails>> GetRunning()
     {
         var result = await SchedulerUtil.GetRunningJobs();
-        if (AppSettings.Cluster.Clustering)
-        {
-            var clusterResult = await ClusterUtil.GetRunningJobs();
-            result ??= [];
-
-            if (clusterResult != null)
-            {
-                result.AddRange(clusterResult);
-            }
-        }
-
         result = [.. result.Where(r => r.Group != Consts.PlanarSystemGroup)];
 
         FillEstimatedEndTime(result);
@@ -815,41 +804,54 @@ public partial class JobDomain(
 
     public async Task<RunningJobDetails> GetRunning(string instanceId)
     {
-        var result = await SchedulerUtil.GetRunningJob(instanceId);
-        if (result == null && AppSettings.Cluster.Clustering)
-        {
-            result = await ClusterUtil.GetRunningJob(instanceId);
-        }
-
-        if (result == null)
-        {
-            throw new RestNotFoundException();
-        }
-
+        var result = await SchedulerUtil.GetRunningJob(instanceId) ?? throw new RestNotFoundException();
         FillEstimatedEndTime(result);
 
         return result;
     }
 
-    public async Task<RunningJobData> GetRunningData(string instanceId)
+    public async IAsyncEnumerable<string> GetRunningLog(string instanceId, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var result = await SchedulerUtil.GetRunningData(instanceId);
-        if (result != null)
+        if (!LogQueueFactory.Instance.LogExists(instanceId))
         {
-            return result;
+            if (AppSettings.Cluster.Clustering)
+            {
+                var reply = await ClusterUtil.GetRunningLog(instanceId) ?? throw new RestNotFoundException($"instanceId {instanceId} was not found");
+                await foreach (var response in reply.ReadAllAsync(cancellationToken))
+                {
+                    yield return response.Text;
+                }
+            }
         }
-
-        if (AppSettings.Cluster.Clustering)
+        else
         {
-            result = await ClusterUtil.GetRunningData(instanceId);
+            await foreach (var log in LogQueueFactory.Instance.GetLogStream(instanceId, cancellationToken))
+            {
+                yield return log;
+            }
         }
+    }
 
-        if (result == null)
+    public async IAsyncEnumerable<string> GetRunningException(string instanceId, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        if (!LogQueueFactory.Instance.LogExists(instanceId))
         {
-            throw new RestNotFoundException($"instanceId {instanceId} was not found");
+            if (AppSettings.Cluster.Clustering)
+            {
+                var reply = await ClusterUtil.GetRunningException(instanceId) ?? throw new RestNotFoundException($"instanceId {instanceId} was not found");
+                await foreach (var response in reply.ReadAllAsync(cancellationToken))
+                {
+                    yield return response.Text;
+                }
+            }
         }
-
-        return result;
+        else
+        {
+            await foreach (var log in LogQueueFactory.Instance.GetLogStream(instanceId, cancellationToken))
+            {
+                yield return log;
+            }
+        }
     }
 
     public async Task<RunningJobDetails> GetRunningInstanceLongPolling(
@@ -940,9 +942,11 @@ public partial class JobDomain(
 
     public async Task Invoke(InvokeJobRequest request)
     {
-        var jobKey = await JobKeyHelper.GetJobKey(request);
-        ValidateDataMap(request.Data, "invoke");
         await ValidateSchedulerRunning();
+
+        var jobKey = await JobKeyHelper.GetJobKey(request);
+        await ValidateJobGroupNotPaused(jobKey);
+        ValidateDataMap(request.Data, "invoke");
 
         request.Data ??= [];
         if (request.NowOverrideValue.HasValue)
@@ -959,7 +963,8 @@ public partial class JobDomain(
         var scheduler = await GetScheduler();
         if (request.Data.Count != 0)
         {
-            var data = new JobDataMap(request.Data);
+            var dict = request.Data.ToDictionary(k => k.Key, v => (object?)v.Value);
+            var data = new JobDataMap(dict);
             await scheduler.TriggerJob(jobKey, data);
         }
         else
@@ -1023,7 +1028,7 @@ public partial class JobDomain(
         {
             throw new RestNotFoundException($"group '{request.Name}' was not found");
         }
-        await scheduler.PauseJobs(GroupMatcher<JobKey>.GroupEquals(request.Name));
+        await scheduler.PauseJobGroups(GroupMatcher<JobKey>.GroupEquals(request.Name));
         SafeRefreshJobDetailsCache();
 
         foreach (var key in keys)
@@ -1071,7 +1076,7 @@ public partial class JobDomain(
             .StartAt(request.DueDate)
             .WithSimpleSchedule(b =>
             {
-                b.WithRepeatCount(0).WithMisfireHandlingInstructionFireNow();
+                b.WithRepeatCount(0).WithMisfireInstruction(SimpleTriggerMisfireInstruction.FireNow);
             })
             .ForJob(job);
 
@@ -1126,6 +1131,7 @@ public partial class JobDomain(
     {
         await ValidateSchedulerRunning();
         var jobKey = await InternalJobPrepareQueueInvoke(request);
+        await ValidateJobGroupNotPaused(jobKey);
         var response = await InternalJobQueueInvoke(request, jobKey);
         AuditJobSafe(jobKey, "job queue invoked", request);
         return response;
@@ -1152,7 +1158,7 @@ public partial class JobDomain(
         {
             await using var scope = scopeFactory.CreateAsyncScope();
             var dataLayer = scope.ServiceProvider.GetRequiredService<IJobData>();
-            await dataLayer.DeleteJobProperty(jobId);
+            await dataLayer.DeleteJobProperty(jobId, CancellationToken.None);
         }
         catch (Exception ex)
         {
@@ -1200,7 +1206,7 @@ public partial class JobDomain(
         {
             await using var scope = scopeFactory.CreateAsyncScope();
             var historyDal = scope.ServiceProvider.GetRequiredService<IHistoryData>();
-            await historyDal.ClearJobHistory(jobId);
+            await historyDal.ClearJobHistory(jobId, CancellationToken.None);
         }
         catch (Exception ex)
         {
@@ -1241,7 +1247,7 @@ public partial class JobDomain(
             throw new RestNotFoundException($"group '{request.Name}' was not found");
         }
 
-        await scheduler.ResumeJobs(GroupMatcher<JobKey>.GroupEquals(request.Name));
+        await scheduler.ResumeJobGroups(GroupMatcher<JobKey>.GroupEquals(request.Name));
         SafeRefreshJobDetailsCache();
 
         foreach (var key in keys)
@@ -1282,7 +1288,7 @@ public partial class JobDomain(
         try
         {
             // Schedule Job
-            await scheduler.ScheduleJob(info, triggers, true);
+            await scheduler.ScheduleJob(info, triggers, ScheduleJobOptions.Replacing);
         }
         catch (Exception ex)
         {

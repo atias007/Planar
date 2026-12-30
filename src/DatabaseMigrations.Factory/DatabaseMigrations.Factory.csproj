@@ -89,6 +89,12 @@
     <None Remove="Scripts\Planar_0074 - JobPropParams.sql" />
     <None Remove="Scripts\Planar_0075 - AddIsSecretToConfig.sql" />
     <None Remove="Scripts\Planar_0076 - quartz_v4.sql" />
+    <None Remove="Scripts\Planar_0082 - qurtz_migration_4_2.sql" />
+    <None Remove="Scripts\Planar_0083 - qurtz_migration_4_3.sql" />
+    <None Remove="Scripts\Planar_0084 - qurtz_migration_4_4.sql" />
+    <None Remove="Scripts\Planar_0086 - qurtz_migration_4_6.sql" />
+    <None Remove="Scripts\Planar_0087 - qurtz_migration_4_7.sql" />
+    <None Remove="Scripts\Planar_0088 - qurtz_migration_4_9.sql" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Scripts\Planar_0001 - startup_v1_1_0.sql" />
@@ -164,14 +170,26 @@
     <EmbeddedResource Include="Scripts\Planar_0071 - quartz_ver_migration.sql" />
     <EmbeddedResource Include="Scripts\Planar_0072 - monitor_action_hooks.sql" />
     <EmbeddedResource Include="Scripts\Planar_0073 - agents_table.sql" />
+    <EmbeddedResource Include="Scripts\Planar_0081 - qurtz_migration_4_schema.sql" />
+    <EmbeddedResource Include="Scripts\Planar_0080 - qurtz_migration_4_index.sql" />
+    <EmbeddedResource Include="Scripts\Planar_0079 - qurtz_migration_320.sql" />
     <EmbeddedResource Include="Scripts\Planar_0078 - JobPropRes.sql" />
     <EmbeddedResource Include="Scripts\Planar_0074 - JobPropParams.sql" />
     <EmbeddedResource Include="Scripts\Planar_0075 - AddIsSecretToConfig.sql" />
     <EmbeddedResource Include="Scripts\Planar_0077 - resource table.sql" />
     <EmbeddedResource Include="Scripts\Planar_0076 - quartz_v4.sql" />
+    <EmbeddedResource Include="Scripts\Planar_0082 - qurtz_migration_4_2.sql" />
+    <EmbeddedResource Include="Scripts\Planar_0083 - qurtz_migration_4_3.sql" />
+    <EmbeddedResource Include="Scripts\Planar_0084 - qurtz_migration_4_4.sql" />
+    <EmbeddedResource Include="Scripts\Planar_0086 - qurtz_migration_4_6.sql" />
+    <EmbeddedResource Include="Scripts\Planar_0087 - qurtz_migration_4_7.sql" />
+    <EmbeddedResource Include="Scripts\Planar_0088 - qurtz_migration_4_9.sql" />
+    <EmbeddedResource Include="Scripts\Planar_0090 - qurtz_migration_4_10.sql" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="dbup-sqlite" Version="6.0.4" />
     <PackageReference Include="dbup-sqlserver" Version="7.2.0" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
   </ItemGroup>
 </Project>

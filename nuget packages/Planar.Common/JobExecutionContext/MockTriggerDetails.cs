@@ -27,6 +27,7 @@ namespace Planar.Common
         }
 
 #if NETSTANDARD2_0
+
         private static int GetSecureRandomNumber(int minValue, int maxValue)
         {
             using (var rng = RandomNumberGenerator.Create())
@@ -37,10 +38,10 @@ namespace Planar.Common
                 return Math.Abs(value % (maxValue - minValue)) + minValue;
             }
         }
+
 #endif
 
         public int Priority { get; set; } = 5;
-        public bool HasMillisecondPrecision => true;
         public DateTimeOffset? EndTimeUtc => _now;
         public DateTimeOffset? FinalFireTimeUtc => _now;
         public DateTimeOffset StartTimeUtc => _now;

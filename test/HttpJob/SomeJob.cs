@@ -12,7 +12,7 @@ namespace HttpJob
         {
         }
 
-        public override async Task ExecuteJob(IJobExecutionContext context)
+        public override async ValueTask ExecuteJob(IJobExecutionContext context, CancellationToken cancellationToken = default)
         {
             var dal = ServiceProvider.GetRequiredService<IDataLayer>();
             var currencies = dal.GetCurrency();
@@ -30,10 +30,10 @@ namespace HttpJob
                     Logger.LogInformation("{Name}: {Rate:N4}", item.Name, item.Rate);
                 }
 
-                await IncreaseEffectedRowsAsync();
+                IncreaseEffectedRows();
                 current++;
-                await base.UpdateProgressAsync(current, total);
-                await Task.Delay(3000, context.CancellationToken);
+                UpdateProgress(current, total);
+                await Task.Delay(3000, cancellationToken);
             }
         }
 

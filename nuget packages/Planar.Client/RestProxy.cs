@@ -1,10 +1,14 @@
 ﻿using Planar.Client.Exceptions;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices.ComTypes;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -239,6 +243,26 @@ namespace Planar.Client
 
             await ValidateResponse(response);
             return await response.Response.Content.ReadAsStreamAsync();
+        }
+
+        public async IAsyncEnumerable<string> InvokeAsyncEnumerableAsync(RestRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            var response = await ExecuteAsync(request, cancellationToken);
+            if (await RefreshToken(response, cancellationToken))
+            {
+                response = await ExecuteAsync(request, cancellationToken);
+            }
+
+            await ValidateResponse(response);
+            var stream = await response.Response.Content.ReadAsStreamAsync();
+            string line;
+            using (var reader = new StreamReader(stream))
+            {
+                while ((line = await reader.ReadLineAsync().ConfigureAwait(false)) != null)
+                {
+                    yield return line;
+                }
+            }
         }
 
         public async Task<TResponse> InvokeAsync<TResponse>(RestRequest request, CancellationToken cancellationToken) where TResponse : class

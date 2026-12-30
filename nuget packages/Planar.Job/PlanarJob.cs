@@ -2,6 +2,7 @@
 using Planar.Common;
 using System;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -137,10 +138,15 @@ namespace Planar.Job
 
         private static string GetJsonFromArgs()
         {
-            if (string.IsNullOrWhiteSpace(ContextBase64)) { throw new PlanarJobException("Job was executed with empty context"); }
             if (!string.IsNullOrWhiteSpace(FileIdentifier))
             {
                 ContextBase64 = GetContextFromTemporaryFile(FileIdentifier);
+            }
+
+            if (string.IsNullOrWhiteSpace(ContextBase64))
+            {
+                var args = Environment.GetCommandLineArgs().Select(a => a.Length > 100 ? a.Substring(0, 100) + "..." : a);
+                throw new PlanarJobException($"Job was executed with empty context. args: {string.Join(" ", args)}");
             }
 
             string json;

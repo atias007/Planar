@@ -9,10 +9,10 @@ namespace Planar.Service.SystemJobs;
 
 internal sealed class SchedulerHealthCheckJob(SchedulerHealthCheckUtil util) : SystemJob, IJob
 {
-    public Task Execute(IJobExecutionContext context)
+    public ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         util.NotifyRun();
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     public static async Task Schedule(ISchedulerFactory schedulerFactory, CancellationToken stoppingToken = default)

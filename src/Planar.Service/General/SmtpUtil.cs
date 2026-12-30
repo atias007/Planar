@@ -1,4 +1,5 @@
-﻿using MailKit.Net.Smtp;
+﻿using MailKit;
+using MailKit.Net.Smtp;
 using MimeKit;
 using Planar.Common;
 using System;
@@ -40,6 +41,6 @@ internal static class SmtpUtil
 
         var result = await client.SendAsync(message, tokenSource.Token);
         await client.DisconnectAsync(quit: true, tokenSource.Token);
-        return result;
+        return result.ResponseText;
     }
 }

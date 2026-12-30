@@ -1,4 +1,4 @@
-﻿using Quartz.Util;
+﻿using Quartz;
 
 namespace Planar.Common.Helpers
 {

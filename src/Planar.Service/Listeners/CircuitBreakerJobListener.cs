@@ -22,17 +22,10 @@ internal class CircuitBreakerJobListener(IServiceScopeFactory serviceScopeFactor
 {
     public string Name => nameof(CircuitBreakerJobListener);
 
-    public Task JobExecutionVetoed(IJobExecutionContext context, CancellationToken cancellationToken = default)
-    {
-        return Task.CompletedTask;
-    }
-
-    public Task JobToBeExecuted(IJobExecutionContext context, CancellationToken cancellationToken = default)
-    {
-        return Task.CompletedTask;
-    }
-
-    public async Task JobWasExecuted(IJobExecutionContext context, JobExecutionException? jobException, CancellationToken cancellationToken = default)
+    public async ValueTask JobWasExecuted(
+        IJobExecutionContext context,
+        JobExecutionException? jobException,
+        CancellationToken cancellationToken = default)
     {
         try
         {
@@ -40,8 +33,8 @@ internal class CircuitBreakerJobListener(IServiceScopeFactory serviceScopeFactor
             var cb = JobHelper.GetJobCircuitBreaker(context.JobDetail);
             if (cb == null) { return; }
 
-            var unhadleException = JobExecutionMetadata.GetInstance(context)?.UnhandleException;
-            var executionException = unhadleException ?? jobException;
+            var unheddledException = JobExecutionMetadata.GetInstance(context)?.UnhandledException;
+            var executionException = unheddledException ?? jobException;
             var status = executionException == null ? StatusMembers.Success : StatusMembers.Fail;
 
             if (status == StatusMembers.Success)
@@ -61,7 +54,7 @@ internal class CircuitBreakerJobListener(IServiceScopeFactory serviceScopeFactor
                 if (cb.FailCounter >= cb.FailureThreshold)
                 {
                     await QueueResumeJob(context, cb);
-                    await PauseJob(context);
+                    await PauseJob(context, cancellationToken);
                     var info = new Dictionary<string, object?>
                     {
                         { "failure threshold", cb.FailureThreshold },
@@ -77,7 +70,7 @@ internal class CircuitBreakerJobListener(IServiceScopeFactory serviceScopeFactor
         }
         catch (Exception ex)
         {
-            LogCritical(nameof(JobToBeExecuted), ex);
+            LogCritical(nameof(JobWasExecuted), ex);
         }
     }
 
@@ -101,10 +94,10 @@ internal class CircuitBreakerJobListener(IServiceScopeFactory serviceScopeFactor
         context.JobDetail.JobDataMap[Consts.CircuitBreaker] = cbText;
     }
 
-    private static async Task PauseJob(IJobExecutionContext context)
+    private static async Task PauseJob(IJobExecutionContext context, CancellationToken cancellationToken)
     {
         var jobKey = context.JobDetail.Key;
-        await context.Scheduler.PauseJob(jobKey, context.CancellationToken);
+        await context.Scheduler.PauseJob(jobKey, cancellationToken);
     }
 
     private void AuditJobSafe(JobKey jobKey, string description, object? additionalInfo = null)

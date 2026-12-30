@@ -22,13 +22,13 @@ internal class SchedulerListener(
 
     public static string Name => nameof(SchedulerListener);
 
-    public Task JobAdded(IJobDetail jobDetail, CancellationToken cancellationToken = default)
+    ValueTask ISchedulerListener.JobAdded(IScheduler scheduler, IJobDetail jobDetail, CancellationToken cancellationToken)
     {
-        return Task.Run(async () =>
+        var task = Task.Run(async () =>
         {
             if (IsSystemJob(jobDetail)) { return; }
             var id = JobKeyHelper.GetJobId(jobDetail);
-            if (IsLocked(nameof(JobAdded), id)) { return; }
+            if (IsLocked(nameof(ISchedulerListener.JobAdded), id)) { return; }
 
             var info = new MonitorSystemInfo
             (
@@ -43,178 +43,140 @@ internal class SchedulerListener(
 
             SafeSystemScan(MonitorEvents.JobAdded, info, null);
         }, cancellationToken);
+
+        return new ValueTask(task);
     }
 
-    public Task JobDeleted(JobKey jobKey, CancellationToken cancellationToken = default)
+    ValueTask ISchedulerListener.JobDeleted(IScheduler scheduler, JobKey jobKey, CancellationToken cancellationToken)
     {
-        return Task.Run(async () =>
+        var task = Task.Run(async () =>
         {
             if (IsSystemJobKey(jobKey)) { return; }
-            if (IsLocked(nameof(JobDeleted), jobKey.ToString())) { return; }
+            if (IsLocked(nameof(ISchedulerListener.JobDeleted), jobKey.ToString())) { return; }
             var info = GetJobKeyMonitorSystemInfo(jobKey, "deleted");
             SafeSystemScan(MonitorEvents.JobDeleted, info, null);
         }, cancellationToken);
+
+        return new ValueTask(task);
     }
 
-    public Task JobInterrupted(JobKey jobKey, CancellationToken cancellationToken = default)
+    ValueTask ISchedulerListener.JobInterrupted(IScheduler scheduler, JobKey jobKey, CancellationToken cancellationToken)
     {
-        return Task.Run(() =>
+        var task = Task.Run(() =>
         {
             if (IsSystemJobKey(jobKey)) { return; }
-            if (IsLocked(nameof(JobInterrupted), jobKey.ToString())) { return; }
+            if (IsLocked(nameof(ISchedulerListener.JobInterrupted), jobKey.ToString())) { return; }
             var info = GetJobKeyMonitorSystemInfo(jobKey, "canceled");
             SafeSystemScan(MonitorEvents.JobCanceled, info, null);
         }, cancellationToken);
+
+        return new ValueTask(task);
     }
 
-    public Task JobPaused(JobKey jobKey, CancellationToken cancellationToken = default)
+    ValueTask ISchedulerListener.JobPaused(IScheduler scheduler, JobKey jobKey, CancellationToken cancellationToken)
     {
-        return Task.Run(async () =>
+        var task = Task.Run(async () =>
         {
             if (IsSystemJobKey(jobKey)) { return; }
-            if (IsLocked(nameof(JobPaused), jobKey.ToString())) { return; }
+            if (IsLocked(nameof(ISchedulerListener.JobPaused), jobKey.ToString())) { return; }
             var info = GetJobKeyMonitorSystemInfo(jobKey, "paused");
             SafeSystemScan(MonitorEvents.JobPaused, info, null);
         }, cancellationToken);
+
+        return new ValueTask(task);
     }
 
-    public Task JobResumed(JobKey jobKey, CancellationToken cancellationToken = default)
+    ValueTask ISchedulerListener.JobResumed(IScheduler scheduler, JobKey jobKey, CancellationToken cancellationToken)
     {
-        return Task.Run(async () =>
+        var task = Task.Run(async () =>
         {
             if (IsSystemJobKey(jobKey)) { return; }
-            if (IsLocked(nameof(JobResumed), jobKey.ToString())) { return; }
+            if (IsLocked(nameof(ISchedulerListener.JobResumed), jobKey.ToString())) { return; }
             var info = GetJobKeyMonitorSystemInfo(jobKey, "resumed");
             SafeSystemScan(MonitorEvents.JobResumed, info, null);
         }, cancellationToken);
+
+        return new ValueTask(task);
     }
 
-    public Task JobScheduled(ITrigger trigger, CancellationToken cancellationToken = default)
+    ValueTask ISchedulerListener.SchedulerError(IScheduler scheduler,
+        SchedulerErrorContext errorContext,
+        CancellationToken cancellationToken)
     {
-        ////if (TriggerKeyHelper.IsSystemTriggerKey(trigger.Key)) { return Task.CompletedTask; }
-        return Task.CompletedTask;
-    }
-
-    public Task JobsPaused(string jobGroup, CancellationToken cancellationToken = default)
-    {
-        return Task.CompletedTask;
-    }
-
-    public Task JobsResumed(string jobGroup, CancellationToken cancellationToken = default)
-    {
-        return Task.CompletedTask;
-    }
-
-    public Task JobUnscheduled(TriggerKey triggerKey, CancellationToken cancellationToken = default)
-    {
-        return Task.CompletedTask;
-
-        ////if (TriggerKeyHelper.IsSystemTriggerKey(triggerKey)) { return Task.CompletedTask; }
-    }
-
-    public Task SchedulerError(string msg, SchedulerException cause, CancellationToken cancellationToken = default)
-    {
-        return Task.Run(() =>
+        var task = Task.Run(() =>
         {
-            if (IsLocked(nameof(SchedulerError), null)) { return; }
-            _logger.LogError(cause, "scheduler error with message {Message}", msg);
+            if (IsLocked(nameof(ISchedulerListener.SchedulerError), null)) { return; }
+            _logger.LogError(errorContext.Exception, "scheduler error with message {Message}", errorContext.Message);
             var info = new MonitorSystemInfo
             (
                 "Scheduler has error with message '{{ErrorMessage}}' at {{MachineName}}"
             );
 
-            info.MessagesParameters.Add("ErrorMessage", msg);
+            info.MessagesParameters.Add("ErrorMessage", errorContext.Message);
             info.AddMachineName();
-            SafeSystemScan(MonitorEvents.SchedulerError, info, cause);
+            SafeSystemScan(MonitorEvents.SchedulerError, info, errorContext.Exception);
         }, cancellationToken);
+
+        return new ValueTask(task);
     }
 
-    public Task SchedulerInStandbyMode(CancellationToken cancellationToken = default)
+    ValueTask ISchedulerListener.SchedulerInStandbyMode(IScheduler scheduler, CancellationToken cancellationToken)
     {
         // *** DONT USE TASK.RUN ***
-        if (IsLocked(nameof(SchedulerInStandbyMode), null)) { return Task.CompletedTask; }
-        var info = GetSimpleMonitorSystemInfo("Scheduler is in standby mode at {{MachineName}}");
+        if (IsLocked(nameof(ISchedulerListener.SchedulerInStandbyMode), null)) { return new ValueTask(); }
+        var info = GetSimpleMonitorSystemInfo($"Scheduler '{scheduler.SchedulerName}' is in standby mode at {{{{MachineName}}}}");
         SafeSystemScan(MonitorEvents.SchedulerInStandbyMode, info, null);
-        return Task.CompletedTask;
+        return new ValueTask();
     }
 
-    public Task SchedulerShutdown(CancellationToken cancellationToken = default)
-    {
-        return Task.CompletedTask;
-    }
-
-    public Task SchedulerShuttingdown(CancellationToken cancellationToken = default)
+    ValueTask ISchedulerListener.SchedulerShuttingDown(IScheduler scheduler, CancellationToken cancellationToken)
     {
         // *** DONT USE TASK.RUN ***
-        if (IsLocked(nameof(SchedulerShutdown), null)) { return Task.CompletedTask; }
-        var info = GetSimpleMonitorSystemInfo("Scheduler shuting down at {{MachineName}}");
+        if (IsLocked(nameof(ISchedulerListener.SchedulerShuttingDown), null)) { return new ValueTask(); }
+        var info = GetSimpleMonitorSystemInfo($"Scheduler '{scheduler.SchedulerName}' shutting down at {{{{MachineName}}}}");
         SafeSystemScan(MonitorEvents.SchedulerShutdown, info, null);
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
-    public Task SchedulerStarted(CancellationToken cancellationToken = default)
+    ValueTask ISchedulerListener.SchedulerStarted(IScheduler scheduler, CancellationToken cancellationToken)
     {
-        return Task.Run(async () =>
+        var task = Task.Run(async () =>
         {
-            if (IsLocked(nameof(SchedulerStarted), null)) { return; }
+            if (IsLocked(nameof(ISchedulerListener.SchedulerStarted), null)) { return; }
             _ = resolver.FillCache();
 
             _logger.LogInformation("scheduler started");
-            var info = GetSimpleMonitorSystemInfo("Scheduler was started at {{MachineName}}");
+            var info = GetSimpleMonitorSystemInfo($"Scheduler '{scheduler.SchedulerName}' was started at {{{{MachineName}}}}");
             SafeSystemScan(MonitorEvents.SchedulerStarted, info, null);
         }, cancellationToken);
+
+        return new ValueTask(task);
     }
 
-    public Task SchedulerStarting(CancellationToken cancellationToken = default)
+    ValueTask ISchedulerListener.TriggerPaused(IScheduler scheduler, TriggerKey triggerKey, CancellationToken cancellationToken)
     {
-        return Task.CompletedTask;
-    }
-
-    public Task SchedulingDataCleared(CancellationToken cancellationToken = default)
-    {
-        return Task.CompletedTask;
-    }
-
-    public Task TriggerFinalized(ITrigger trigger, CancellationToken cancellationToken = default)
-    {
-        return Task.CompletedTask;
-    }
-
-    public Task TriggerPaused(TriggerKey triggerKey, CancellationToken cancellationToken = default)
-    {
-        return Task.Run(async () =>
+        var task = Task.Run(async () =>
         {
             if (TriggerKeyHelper.IsSystemTriggerKey(triggerKey)) { return; }
-            if (IsLocked(nameof(TriggerPaused), triggerKey.ToString())) { return; }
+            if (IsLocked(nameof(ISchedulerListener.TriggerPaused), triggerKey.ToString())) { return; }
             var info = GetTriggerKeyMonitorSystemInfo(triggerKey, "paused");
             SafeSystemScan(MonitorEvents.TriggerPaused, info, null);
         }, cancellationToken);
+
+        return new ValueTask(task);
     }
 
-    public Task TriggerResumed(TriggerKey triggerKey, CancellationToken cancellationToken = default)
+    ValueTask ISchedulerListener.TriggerResumed(IScheduler scheduler, TriggerKey triggerKey, CancellationToken cancellationToken)
     {
-        return Task.Run(async () =>
+        var task = Task.Run(async () =>
         {
             if (TriggerKeyHelper.IsSystemTriggerKey(triggerKey)) { return; }
-            if (IsLocked(nameof(TriggerResumed), triggerKey.ToString())) { return; }
+            if (IsLocked(nameof(ISchedulerListener.TriggerResumed), triggerKey.ToString())) { return; }
             var info = GetTriggerKeyMonitorSystemInfo(triggerKey, "resumed");
             SafeSystemScan(MonitorEvents.TriggerResumed, info, null);
         }, cancellationToken);
-    }
 
-    public Task TriggersPaused(string? triggerGroup, CancellationToken cancellationToken = default)
-    {
-        return Task.CompletedTask;
-    }
-
-    public Task TriggersResumed(string? triggerGroup, CancellationToken cancellationToken = default)
-    {
-        return Task.CompletedTask;
-    }
-
-    private static string GetCacheKey(string operation, string key)
-    {
-        return string.Format(_cacheKey, operation, key);
+        return new ValueTask(task);
     }
 
     private static MonitorSystemInfo GetJobKeyMonitorSystemInfo(JobKey jobKey, string title)
@@ -254,5 +216,10 @@ internal class SchedulerListener(
     {
         var cacheKey = GetCacheKey(operation, key ?? string.Empty);
         return !LockUtil.TryLock(cacheKey, TimeSpan.FromSeconds(5));
+    }
+
+    private static string GetCacheKey(string operation, string key)
+    {
+        return string.Format(_cacheKey, operation, key);
     }
 }

@@ -14,26 +14,27 @@ namespace Planar;
 public abstract class ProcessJob(
     ILogger logger,
     IJobPropertyDataLayer dataLayer,
+    IJobHistoryPersistenceDataLayer historyDal,
     JobMonitorUtil jobMonitorUtil,
-    IClusterUtil clusterUtil) : BaseProcessJob<ProcessJobProperties>(logger, dataLayer, jobMonitorUtil, clusterUtil)
+    IClusterUtil clusterUtil) : BaseProcessJob<ProcessJobProperties>(logger, dataLayer, historyDal, jobMonitorUtil, clusterUtil)
 {
-    public override async Task Execute(IJobExecutionContext context)
+    public override async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         try
         {
-            await Initialize(context);
+            await Initialize(context, cancellationToken);
 
             ValidateProcessJob();
-            context.CancellationToken.Register(OnProcessCancel);
+            cancellationToken.Register(OnProcessCancel);
 
             var timeout = TriggerHelper.GetTimeoutWithDefault(context.Trigger);
             var startInfo = await GetProcessStartInfo();
-            _ = SafeStartMonitorDuration(context);
+            _ = SafeStartMonitorDuration(context, ExecutionCancellationToken);
             var success = StartProcess(startInfo, timeout);
             StopMonitorDuration();
             if (!success)
             {
-                OnTimeout(context);
+                OnTimeout(context, ExecutionCancellationToken);
             }
 
             ExtractOutputData();

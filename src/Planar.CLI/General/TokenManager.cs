@@ -4,7 +4,7 @@ namespace Planar.CLI.General
 {
     public static class TokenManager
     {
-        private static readonly object Lock = new();
+        private static readonly Lock Lock = new();
         private static CancellationTokenSource? _tokenSource;
         private static bool _blocked;
 

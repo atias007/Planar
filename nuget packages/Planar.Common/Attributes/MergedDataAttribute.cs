@@ -3,7 +3,8 @@
 namespace Planar.Job.Attributes
 {
     [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
-    public class IgnoreDataMapAttribute : Attribute
+    public class MergedDataAttribute : Attribute, IDataAttribute
     {
+        public bool ReadOnly => true;
     }
 }

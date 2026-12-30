@@ -148,16 +148,6 @@ namespace Planar.Client
             return result;
         }
 
-        public async Task<RunningJobData> GetRunningDataAsync(string instanceId, CancellationToken cancellationToken = default)
-        {
-            ValidateMandatory(instanceId, nameof(instanceId));
-            var restRequest = new RestRequest("job/running-data/{instanceId}", HttpMethod.Get)
-                .AddSegmentParameter("instanceId", instanceId);
-
-            var result = await _proxy.InvokeAsync<RunningJobData>(restRequest, cancellationToken);
-            return result;
-        }
-
 #if NETSTANDARD2_0
 
         public async Task InvokeAsync(
@@ -550,8 +540,6 @@ namespace Planar.Client
                 Name = status.JobName,
                 Progress = 100,
                 RunTime = TimeSpan.FromMilliseconds(status.Duration.GetValueOrDefault()),
-                TriggerGroup = status.TriggerGroup,
-                TriggerId = status.TriggerId,
                 TriggerName = status.TriggerName
             };
 

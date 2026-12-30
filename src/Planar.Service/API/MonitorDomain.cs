@@ -293,10 +293,10 @@ public class MonitorDomain(IServiceProvider serviceProvider) : BaseLazyBL<Monito
         return result!;
     }
 
-    public async Task<PagingResponse<MonitorAlertRowModel>> GetMonitorsAlerts(GetMonitorsAlertsRequest request)
+    public async Task<PagingResponse<MonitorAlertRowModel>> GetMonitorsAlerts(GetMonitorsAlertsRequest request, CancellationToken cancellationToken)
     {
         var query = DataLayer.GetMonitorAlerts(request);
-        var data = await query.ProjectToWithPagingAsync<MonitorAlert, MonitorAlertRowModel>(Mapper, request);
+        var data = await query.ProjectToWithPagingAsync<MonitorAlert, MonitorAlertRowModel>(Mapper, request, cancellationToken);
         var result = new PagingResponse<MonitorAlertRowModel>(data);
         return result;
     }

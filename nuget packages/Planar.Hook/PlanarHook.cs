@@ -187,7 +187,7 @@ namespace Planar.Hook
             return index;
         }
 
-        private static void TimerElapsed(object sender, ElapsedEventArgs e)
+        private static void TimerElapsed(object? sender, ElapsedEventArgs e)
         {
             Console.WriteLine("User input timeout. Close application");
             System.Environment.Exit(-1);
@@ -242,6 +242,7 @@ namespace Planar.Hook
 
         private static Argument GetArgument(string key)
 #else
+
         private static Argument? GetArgument(string key)
 #endif
         {

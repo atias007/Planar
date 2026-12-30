@@ -3,7 +3,6 @@ using Planar.Common.Helpers;
 using Planar.Service.Exceptions;
 using Planar.Service.Model;
 using Quartz;
-using Quartz.Impl.Matchers;
 using System;
 using System.Linq;
 using System.Threading.Tasks;

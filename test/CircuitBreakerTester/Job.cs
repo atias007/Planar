@@ -14,7 +14,7 @@ namespace CircuitBreakerTester
         {
         }
 
-        public async override Task ExecuteJob(IJobExecutionContext context)
+        public override async ValueTask ExecuteJob(IJobExecutionContext context, CancellationToken cancellationToken = default)
         {
             await Task.Yield();
             Counter = Counter.GetValueOrDefault() + 1;

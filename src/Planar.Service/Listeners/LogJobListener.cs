@@ -1,4 +1,5 @@
 ﻿using CommonJob;
+using Microsoft.EntityFrameworkCore.Sqlite.Query.Internal;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -28,33 +29,7 @@ public class LogJobListener(IServiceScopeFactory serviceScopeFactory, ILogger<Lo
 {
     public string Name => nameof(LogJobListener);
 
-    public Task JobExecutionVetoed(IJobExecutionContext context, CancellationToken cancellationToken = default)
-    {
-        return Task.CompletedTask;
-    }
-
-    private static string GetTriggerId(IJobExecutionContext context)
-    {
-        var isSequence = JobHelper.IsSequenceJob(context.MergedJobDataMap);
-        if (isSequence) { return Consts.SequenceTriggerId; }
-
-        var result = TriggerHelper.GetTriggerId(context.Trigger);
-        if (!string.IsNullOrWhiteSpace(result)) { return result; }
-
-        return Consts.ManualTriggerId;
-    }
-
-    private static bool IsRetry(IJobExecutionContext context)
-    {
-        return context.Trigger.Key.Group == Consts.RetryTriggerGroup;
-    }
-
-    private static DateTime StartDate(IJobExecutionContext context)
-    {
-        return context.FireTimeUtc.ToLocalTime().DateTime;
-    }
-
-    public async Task JobToBeExecuted(IJobExecutionContext context, CancellationToken cancellationToken = default)
+    public async ValueTask JobToBeExecuted(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -72,7 +47,7 @@ public class LogJobListener(IServiceScopeFactory serviceScopeFactory, ILogger<Lo
                 JobId = JobKeyHelper.GetJobId(context.JobDetail) ?? string.Empty,
                 JobName = context.JobDetail.Key.Name,
                 JobGroup = context.JobDetail.Key.Group,
-                JobType = SchedulerUtil.GetJobTypeName(context.JobDetail.JobType),
+                JobType = SchedulerUtil.GetJobTypeName(context.JobDetail.JobType.Type),
                 TriggerId = GetTriggerId(context),
                 TriggerName = context.Trigger.Key.Name,
                 TriggerGroup = context.Trigger.Key.Group,
@@ -106,7 +81,10 @@ public class LogJobListener(IServiceScopeFactory serviceScopeFactory, ILogger<Lo
         }
     }
 
-    public async Task JobWasExecuted(IJobExecutionContext context, JobExecutionException? jobException, CancellationToken cancellationToken = default)
+    public async ValueTask JobWasExecuted(
+        IJobExecutionContext context,
+        JobExecutionException? jobException,
+        CancellationToken cancellationToken = default)
     {
         Exception? executionException = null;
 
@@ -114,8 +92,8 @@ public class LogJobListener(IServiceScopeFactory serviceScopeFactory, ILogger<Lo
         {
             if (IsSystemJob(context.JobDetail)) { return; }
 
-            var unhadleException = JobExecutionMetadata.GetInstance(context)?.UnhandleException;
-            executionException = unhadleException ?? jobException;
+            var unhandledException = JobExecutionMetadata.GetInstance(context)?.UnhandledException;
+            executionException = unhandledException ?? jobException;
 
             var duration = context.JobRunTime.TotalMilliseconds;
             var endDate = context.FireTimeUtc.ToLocalTime().DateTime.Add(context.JobRunTime);
@@ -130,12 +108,12 @@ public class LogJobListener(IServiceScopeFactory serviceScopeFactory, ILogger<Lo
                 Duration = Convert.ToInt32(duration),
                 EndDate = endDate,
                 Exception = GetExceptionText(executionException),
-                ExceptionCount = metadata?.Exceptions.Count() ?? 0,
+                ExceptionCount = metadata?.ExceptionCount ?? 0,
                 EffectedRows = metadata?.EffectedRows,
-                Log = metadata?.GetLogText(),
+                Log = LogQueueFactory.Instance.GetLogText(context.FireInstanceId),
                 Status = (int)status,
                 StatusTitle = status.ToString(),
-                IsCanceled = context.CancellationToken.IsCancellationRequested,
+                IsCanceled = cancellationToken.IsCancellationRequested,
                 HasWarnings = hasWarnings
             };
 
@@ -160,7 +138,7 @@ public class LogJobListener(IServiceScopeFactory serviceScopeFactory, ILogger<Lo
                 ServerName = Environment.MachineName,
                 StartDate = StartDate(context),
                 TriggerId = GetTriggerId(context),
-                JobType = SchedulerUtil.GetJobTypeName(context.JobDetail.JobType),
+                JobType = SchedulerUtil.GetJobTypeName(context.JobDetail.JobType.Type),
             };
             await ExecuteDal<IHistoryData>(d => d.MergeHistoryLastLog(lastLog));
 
@@ -172,14 +150,33 @@ public class LogJobListener(IServiceScopeFactory serviceScopeFactory, ILogger<Lo
         }
         finally
         {
+            SafeClearJobLog(context.FireInstanceId);
             SafeMonitorJobWasExecuted(context, executionException);
+        }
+    }
+
+    private void SafeClearJobLog(string fireInstanceId)
+    {
+        try
+        {
+            LogQueueFactory.Instance.Clear(fireInstanceId);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "fail to clear log queue for {FireInstanceId}", fireInstanceId);
         }
     }
 
     private static async Task<int> CountConcurrentExecutionJob(IScheduler scheduler)
     {
-        var first = await scheduler.GetCurrentlyExecutingJobs();
-        var second = first.Select(f => f.JobDetail.Key)
+        var first = await scheduler.QueryFireInstances(new FireInstanceQuery
+        {
+            Take = PagedQuery.All
+        });
+
+        var second = first.Items
+            .Where(f => f.JobKey != null)
+            .Select(f => f.JobKey!)
             .Count(f => !IsSystemJobKey(f));
 
         return second;
@@ -225,6 +222,27 @@ public class LogJobListener(IServiceScopeFactory serviceScopeFactory, ILogger<Lo
         return yml?.Trim();
     }
 
+    private static string GetTriggerId(IJobExecutionContext context)
+    {
+        var isSequence = JobHelper.IsSequenceJob(context.MergedJobDataMap);
+        if (isSequence) { return Consts.SequenceTriggerId; }
+
+        var result = TriggerHelper.GetTriggerId(context.Trigger);
+        if (!string.IsNullOrWhiteSpace(result)) { return result; }
+
+        return Consts.ManualTriggerId;
+    }
+
+    private static bool IsRetry(IJobExecutionContext context)
+    {
+        return context.Trigger.Key.Group == Consts.RetryTriggerGroup;
+    }
+
+    private static DateTime StartDate(IJobExecutionContext context)
+    {
+        return context.FireTimeUtc.ToLocalTime().DateTime;
+    }
+
     private async Task AddConcurrentStatistics(IJobExecutionContext context)
     {
         var count = await CountConcurrentExecutionJob(context.Scheduler);
@@ -236,7 +254,7 @@ public class LogJobListener(IServiceScopeFactory serviceScopeFactory, ILogger<Lo
             RecordDate = DateTimeOffset.Now.DateTime
         };
 
-        await ExecuteDal<IMetricsData>(d => d.AddCocurentQueueItem(item));
+        await ExecuteDal<IMetricsData>(d => d.AddConcurrentQueueItem(item));
     }
 
     private async Task FillAnomaly(DbJobInstanceLog item)
@@ -249,35 +267,6 @@ public class LogJobListener(IServiceScopeFactory serviceScopeFactory, ILogger<Lo
         {
             await ExecuteDal<IHistoryData>(d => d.SetAnomaly(item));
         }
-    }
-
-    private async Task<JobStatistics?> SafeGetJobStatistics()
-    {
-        try
-        {
-            var result = await GetJobStatistics();
-            return result;
-        }
-        catch (ObjectDisposedException)
-        {
-            var result = await GetJobStatisticsRaw();
-            return result;
-        }
-    }
-
-    private async Task<JobStatistics?> GetJobStatisticsRaw()
-    {
-        var durationStatistics = await ExecuteDal<IMetricsData, IEnumerable<JobDurationStatistic>>(d => d.GetJobDurationStatistics());
-        var effectedStatistics = await ExecuteDal<IMetricsData, IEnumerable<JobEffectedRowsStatistic>>(d => d.GetJobEffectedRowsStatistics());
-
-        if (durationStatistics == null) { return null; }
-        if (effectedStatistics == null) { return null; }
-
-        return new JobStatistics
-        {
-            JobDurationStatistics = durationStatistics,
-            JobEffectedRowsStatistic = effectedStatistics
-        };
     }
 
     private async Task<JobStatistics?> GetJobStatistics()
@@ -301,12 +290,27 @@ public class LogJobListener(IServiceScopeFactory serviceScopeFactory, ILogger<Lo
         exists = cache.TryGetValue<IEnumerable<JobEffectedRowsStatistic>>(effectedKey, out var effectedStatistics);
         if (!exists || effectedStatistics == null)
         {
-            effectedStatistics = await ExecuteDal<IMetricsData, IEnumerable<JobEffectedRowsStatistic>>(d => d.GetJobEffectedRowsStatistics());
+            effectedStatistics = await ExecuteDal<IMetricsData, IEnumerable<JobEffectedRowsStatistic>>(d => d.GetJobEffectedRowsStatistics(CancellationToken.None));
             if (effectedStatistics != null)
             {
                 cache.Set(effectedKey, effectedStatistics, StatisticsUtil.DefaultCacheSpan);
             }
         }
+
+        if (durationStatistics == null) { return null; }
+        if (effectedStatistics == null) { return null; }
+
+        return new JobStatistics
+        {
+            JobDurationStatistics = durationStatistics,
+            JobEffectedRowsStatistic = effectedStatistics
+        };
+    }
+
+    private async Task<JobStatistics?> GetJobStatisticsRaw()
+    {
+        var durationStatistics = await ExecuteDal<IMetricsData, IEnumerable<JobDurationStatistic>>(d => d.GetJobDurationStatistics());
+        var effectedStatistics = await ExecuteDal<IMetricsData, IEnumerable<JobEffectedRowsStatistic>>(d => d.GetJobEffectedRowsStatistics(CancellationToken.None));
 
         if (durationStatistics == null) { return null; }
         if (effectedStatistics == null) { return null; }
@@ -330,6 +334,20 @@ public class LogJobListener(IServiceScopeFactory serviceScopeFactory, ILogger<Lo
         }
     }
 
+    private async Task<JobStatistics?> SafeGetJobStatistics()
+    {
+        try
+        {
+            var result = await GetJobStatistics();
+            return result;
+        }
+        catch (ObjectDisposedException)
+        {
+            var result = await GetJobStatisticsRaw();
+            return result;
+        }
+    }
+
     private void SafeMonitorJobWasExecuted(IJobExecutionContext context, Exception? exception)
     {
         SafeScan(MonitorEvents.ExecutionEnd, context, exception);
@@ -345,7 +363,7 @@ public class LogJobListener(IServiceScopeFactory serviceScopeFactory, ILogger<Lo
             // Execution Success
             SafeScan(MonitorEvents.ExecutionSuccess, context, exception);
 
-            // Execution Sucsses With No Effected Rows
+            // Execution Success With No Effected Rows
             var effectedRows = ServiceUtil.GetEffectedRows(context);
             if (effectedRows == 0)
             {

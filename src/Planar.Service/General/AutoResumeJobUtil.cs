@@ -43,7 +43,7 @@ internal static class AutoResumeJobUtil
         var triggerKey = GetResumeTriggerKey(jobKey);
         var trigger = await scheduler.GetTrigger(triggerKey);
         if (trigger == null) { return null; }
-        var nextFireTime = trigger.GetNextFireTimeUtc();
+        var nextFireTime = trigger.NextFireTimeUtc;
         return nextFireTime.HasValue ? nextFireTime.Value.DateTime : null;
     }
 
@@ -97,7 +97,7 @@ internal static class AutoResumeJobUtil
              .WithSimpleSchedule(b =>
              {
                  b.WithRepeatCount(0)
-                 .WithMisfireHandlingInstructionFireNow();
+                 .WithMisfireInstruction(SimpleTriggerMisfireInstruction.FireNow);
              })
              .ForJob(cbJob);
 

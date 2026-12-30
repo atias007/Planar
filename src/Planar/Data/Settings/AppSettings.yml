@@ -2,10 +2,10 @@
 general:
   environment: Development
   service name: PlanarService
-  instance id: Default                              # unique identifier for this service instance. used for clustering and job distribution. set this value to a unique value in production environment or use AUTO to automatically generate auto id
-  max concurrency: 10                               # the maximum number of concurrent jobs that can run at the same time. default is 10. minimum value 1
+  instance id: Default                               # unique identifier for this service instance. used for clustering and job distribution. set this value to a unique value in production environment or use AUTO to automatically generate auto id
+  max concurrency: 10                                # the maximum number of concurrent jobs that can run at the same time. default is 10. minimum value 1
   job auto stop span: 02:00:00
-  persist running jobs span: 00:15:00
+  persist running jobs span: 00:05:00                # the time span to persist running jobs logs and exceptions in database. default is 5 minutes. minimum value 1 minute
   scheduler startup delay: 00:00:05
   http port: 2306                                    # port for the http service. change this port if you install multiple planar services on the same machine. default is 2306.                                  
   use https: false	                                 # set this value to true in production environment

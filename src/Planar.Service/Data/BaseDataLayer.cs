@@ -1,7 +1,6 @@
-﻿using Microsoft.Data.SqlClient;
-using Microsoft.EntityFrameworkCore;
-using System.Data;
+﻿using Microsoft.EntityFrameworkCore;
 using System.Data.Common;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Planar.Service.Data;
@@ -10,9 +9,9 @@ public interface IBaseDataLayer
 {
     DbConnection DbConnection { get; }
 
-    Task<int> SaveChangesAsync();
+    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
-    Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess);
+    Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default);
 
     bool IsDuplicateKey(DbUpdateException ex);
 }
@@ -21,14 +20,14 @@ public abstract class BaseDataLayer(PlanarContext context) : IBaseDataLayer
 {
     protected readonly PlanarContext _context = context ?? throw new PlanarJobException(nameof(context));
 
-    public async Task<int> SaveChangesAsync()
+    public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
-        return await _context.SaveChangesAsync();
+        return await _context.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess)
+    public async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
-        return await _context.SaveChangesAsync(acceptAllChangesOnSuccess);
+        return await _context.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
     public DbConnection DbConnection => _context.Database.GetDbConnection();
@@ -41,14 +40,14 @@ public abstract class BaseTraceDataLayer(PlanarTraceContext context) : IBaseData
 {
     protected readonly PlanarTraceContext _context = context ?? throw new PlanarJobException(nameof(context));
 
-    public async Task<int> SaveChangesAsync()
+    public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
-        return await _context.SaveChangesAsync();
+        return await _context.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess)
+    public async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
-        return await _context.SaveChangesAsync(acceptAllChangesOnSuccess);
+        return await _context.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
     public DbConnection DbConnection => _context.Database.GetDbConnection();

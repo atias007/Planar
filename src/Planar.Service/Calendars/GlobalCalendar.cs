@@ -5,13 +5,14 @@ using Quartz;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 
 namespace Planar.Service.Calendars;
 
 [Serializable]
 public sealed class GlobalCalendar : BasePlanarCalendar, ICalendar
 {
-    private readonly object _lock = new();
+    private readonly Lock _lock = new();
 
     private readonly Dictionary<string, IEnumerable<PublicHoliday>> _publicHolidays = new();
 

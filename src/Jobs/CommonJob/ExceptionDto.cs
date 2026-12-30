@@ -19,10 +19,10 @@ namespace Planar
         public string Message { get; set; } = string.Empty;
         public string ExceptionText { get; set; } = string.Empty;
 #else
-    public string? Message { get; set; } = string.Empty;
-    public string? ExceptionText { get; set; } = string.Empty;
+        public string? Message { get; set; } = string.Empty;
+        public string? ExceptionText { get; set; } = string.Empty;
 
-    public long Length => (Message?.Length ?? 0) + (ExceptionText?.Length ?? 0);
+        public long Length => (Message?.Length ?? 0) + (ExceptionText?.Length ?? 0);
 #endif
     }
 }

@@ -59,7 +59,6 @@ internal class JobA : BaseJob
             "EndTime": null,
             "StartTime": "2026-04-28T11:18:15.2129826+00:00",
             "Priority": 5,
-            "HasMillisecondPrecision": true,
             "HasRetry": false,
             "IsRetryTrigger": false,
             "IsLastRetry": null,
@@ -76,7 +75,7 @@ internal class JobA : BaseJob
     {
     }
 
-    public override async Task ExecuteJob(IJobExecutionContext context)
+    public override async ValueTask ExecuteJob(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         Logger.LogInformation(Configuration["x"]);
         Logger.LogInformation(Configuration["y"]);
@@ -94,10 +93,10 @@ internal class JobA : BaseJob
         foreach (var item in currencies)
         {
             Logger.LogInformation("{Name}: {Rate:N4}", item.Name, item.Rate);
-            await IncreaseEffectedRowsAsync();
+            IncreaseEffectedRows();
             current++;
-            await base.UpdateProgressAsync(current, total);
-            await Task.Delay(3000, context.CancellationToken);
+            UpdateProgress(current, total);
+            await Task.Delay(3000, cancellationToken);
         }
     }
 

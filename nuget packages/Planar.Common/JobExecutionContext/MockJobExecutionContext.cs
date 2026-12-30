@@ -1,11 +1,8 @@
 ﻿using Planar.Job;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json.Serialization;
-using System.Threading;
 
 namespace Planar.Common
 {
@@ -13,8 +10,8 @@ namespace Planar.Common
     {
         private readonly DateTimeOffset _start;
         private readonly DateTimeOffset _now;
-        private readonly IJobDetail _jobDetail;
-        private readonly ITriggerDetail _triggerDetail;
+        private readonly MockJobDetails _jobDetail;
+        private readonly MockTriggerDetails _triggerDetail;
 
         public MockJobExecutionContext(IExecuteJobProperties properties)
         {
@@ -49,13 +46,13 @@ namespace Planar.Common
                 JobSettings = new Dictionary<string, string>();
             }
 #else
-            if (properties.GlobalSettings.Any())
+            if (properties.GlobalSettings.Count != 0)
             {
                 JobSettings = new Dictionary<string, string?>(properties.GlobalSettings);
             }
             else
             {
-                JobSettings = new Dictionary<string, string?>();
+                JobSettings = [];
             }
 #endif
         }
@@ -118,9 +115,6 @@ namespace Planar.Common
         public ITriggerDetail TriggerDetails => _triggerDetail;
 
         public string Environment { get; private set; }
-
-        [JsonIgnore]
-        public CancellationToken CancellationToken { get; set; }
 
         private static string GenerateFireInstanceId()
         {
