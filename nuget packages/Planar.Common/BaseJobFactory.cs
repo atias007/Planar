@@ -175,7 +175,7 @@ namespace Planar.Job
                 _effectedRows = (_effectedRows ?? 0) + value;
             }
 
-            SetEffectedRows(_effectedRows ?? 0);
+            SetEffectedRows(_effectedRows.GetValueOrDefault());
         }
 
         public void SetEffectedRows(int value)

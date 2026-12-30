@@ -117,7 +117,7 @@ internal partial class ClusterService(IServiceScopeFactory serviceScopeFactory) 
             context.Status = new Status(StatusCode.NotFound, fid_not_found);
         }
 
-        var log = LogQueueFactory.Instance.GetLogStream(request.InstanceId, context.CancellationToken);
+        var log = LogQueueFactory.Instance.GetExceptionStream(request.InstanceId, context.CancellationToken);
         await foreach (var l in log)
         {
             var reply = new GetRunningJobsLogReply { Text = l };
@@ -132,7 +132,7 @@ internal partial class ClusterService(IServiceScopeFactory serviceScopeFactory) 
             context.Status = new Status(StatusCode.NotFound, fid_not_found);
         }
 
-        var log = LogQueueFactory.Instance.GetExceptionStream(request.InstanceId, context.CancellationToken);
+        var log = LogQueueFactory.Instance.GetLogStream(request.InstanceId, context.CancellationToken);
         await foreach (var l in log)
         {
             var reply = new GetRunningJobsLogReply { Text = l };

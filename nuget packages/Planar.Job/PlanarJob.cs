@@ -145,7 +145,7 @@ namespace Planar.Job
 
             if (string.IsNullOrWhiteSpace(ContextBase64))
             {
-                var args = Environment.GetCommandLineArgs().Select(a => a.Length > 100 ? a.Substring(0, 100) + "..." : a);
+                var args = Environment.GetCommandLineArgs().Select(a => a.Length > 100 ? string.Concat(a.AsSpan(0, 100), "...") : a);
                 throw new PlanarJobException($"Job was executed with empty context. args: {string.Join(" ", args)}");
             }
 

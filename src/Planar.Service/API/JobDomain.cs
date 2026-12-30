@@ -847,7 +847,7 @@ public partial class JobDomain(
         }
         else
         {
-            await foreach (var log in LogQueueFactory.Instance.GetLogStream(instanceId, cancellationToken))
+            await foreach (var log in LogQueueFactory.Instance.GetExceptionStream(instanceId, cancellationToken))
             {
                 yield return log;
             }
