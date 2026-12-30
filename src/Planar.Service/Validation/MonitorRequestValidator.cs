@@ -55,17 +55,17 @@ public class MonitorRequestValidator : AbstractValidator<MonitorRequest>
 
         if (string.IsNullOrEmpty(request.JobName))
         {
-            var groupKey = string.IsNullOrWhiteSpace(request.JobGroup) ? new JobKey("test") : new JobKey("test", request.JobGroup);
-            var result = jobKeyHelper.IsJobGroupExists(groupKey.Group).Result;
+            var groupKey = string.IsNullOrWhiteSpace(request.JobGroup) ? JobKey.DefaultGroup : request.JobGroup;
+            var result = jobKeyHelper.IsJobGroupExists(groupKey).Result;
             if (!result)
             {
-                context.MessageFormatter.AppendArgument("Message", $"'Job Group' {groupKey.Group} is not exists");
+                context.MessageFormatter.AppendArgument("Message", $"'Job Group' {groupKey} is not exists");
             }
 
             return result;
         }
 
-        var key = string.IsNullOrWhiteSpace(request.JobGroup) ? new JobKey("test") : new JobKey("test", request.JobGroup);
+        var key = string.IsNullOrWhiteSpace(request.JobGroup) ? new JobKey(request.JobName) : new JobKey(request.JobName, request.JobGroup);
         try
         {
             jobKeyHelper.ValidateJobExists(key).Wait();

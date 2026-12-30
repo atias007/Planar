@@ -149,10 +149,17 @@ internal static class RestProxy
     public static async Task<RestResponse> InvokeInner(RestRequest request, CancellationToken cancellationToken)
     {
         SetDefaultRequestTimeout(request);
-        var response = await Proxy.ExecuteWithRetryAsync(request, cancellationToken);
+        var response =
+            IsIdempotent(request) ?
+            await Proxy.ExecuteWithRetryAsync(request, cancellationToken) :
+            await Proxy.ExecuteAsync(request, cancellationToken);
+
         if (await RefreshToken(response.StatusCode, cancellationToken))
         {
-            response = await Proxy.ExecuteWithRetryAsync(request, cancellationToken);
+            response =
+                IsIdempotent(request) ?
+                await Proxy.ExecuteWithRetryAsync(request, cancellationToken) :
+                await Proxy.ExecuteAsync(request, cancellationToken);
         }
 
         return response;
@@ -161,10 +168,17 @@ internal static class RestProxy
     public static async Task<RestResponse<TResponse>> InvokeInner<TResponse>(RestRequest request, CancellationToken cancellationToken)
     {
         SetDefaultRequestTimeout(request);
-        var response = await Proxy.ExecuteWithRetryAsync<TResponse>(request, cancellationToken);
+        var response =
+            IsIdempotent(request) ?
+            await Proxy.ExecuteWithRetryAsync<TResponse>(request, cancellationToken) :
+            await Proxy.ExecuteAsync<TResponse>(request, cancellationToken);
+
         if (await RefreshToken(response.StatusCode, cancellationToken))
         {
-            response = await Proxy.ExecuteWithRetryAsync<TResponse>(request, cancellationToken);
+            response =
+                IsIdempotent(request) ?
+                await Proxy.ExecuteWithRetryAsync<TResponse>(request, cancellationToken) :
+                await Proxy.ExecuteAsync<TResponse>(request, cancellationToken);
         }
 
         return response;
@@ -185,5 +199,10 @@ internal static class RestProxy
         {
             request.Timeout = TimeSpan.FromMilliseconds(10_000);
         }
+    }
+
+    private static bool IsIdempotent(RestRequest request)
+    {
+        return request.Method is Method.Get;
     }
 }

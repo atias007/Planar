@@ -7,21 +7,10 @@ using System.Threading.Tasks;
 
 namespace Planar.Job
 {
-    internal class JobBackMapper
+    internal class JobBackMapper(ILogger logger, BaseJobFactory baseJobFactory)
     {
-#if NETSTANDARD2_0
-        private readonly ILogger _logger;
-        private readonly BaseJobFactory _baseJobFactory;
-#else
-        private readonly ILogger? _logger;
-        private readonly BaseJobFactory? _baseJobFactory;
-#endif
-
-        public JobBackMapper(ILogger logger, BaseJobFactory baseJobFactory)
-        {
-            _logger = logger;
-            _baseJobFactory = baseJobFactory;
-        }
+        private readonly ILogger? _logger = logger;
+        private readonly BaseJobFactory? _baseJobFactory = baseJobFactory;
 
         public async Task MapJobInstancePropertiesBack(IJobExecutionContext context, object instance)
         {
@@ -59,7 +48,7 @@ namespace Planar.Job
             }
         }
 
-        private async Task SafePutJobDataMap(IDataAttribute attribute, PropertyInfo prop, object instance)
+        private async Task SafePutJobDataMap(JobDataAttribute attribute, PropertyInfo prop, object instance)
         {
 #if NETSTANDARD2_0
             string value = null;
@@ -93,13 +82,10 @@ namespace Planar.Job
             }
         }
 
-        private async Task SafePutTiggerDataMap(IDataAttribute attribute, PropertyInfo prop, object instance)
+        private async Task SafePutTiggerDataMap(TriggerDataAttribute attribute, PropertyInfo prop, object instance)
         {
-#if NETSTANDARD2_0
-            string value = null;
-#else
             string? value = null;
-#endif
+
             try
             {
                 if (!Consts.IsDataKeyValid(prop.Name))

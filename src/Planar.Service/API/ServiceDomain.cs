@@ -156,6 +156,7 @@ public class ServiceDomain(IServiceProvider serviceProvider) : BaseLazyBL<Servic
             result.Connectors.TwilioSms?.AuthToken = MaskSecret(result.Connectors.TwilioSms?.AuthToken) ?? string.Empty;
             result.Connectors.Redis?.Password = MaskSecret(result.Connectors.Redis?.Password);
             result.Connectors.RabbitMq?.Password = MaskSecret(result.Connectors.RabbitMq?.Password) ?? string.Empty;
+            result.Connectors.RabbitMq?.Ssl?.CertPassphrase = MaskSecret(result.Connectors.RabbitMq?.Ssl?.CertPassphrase);
             result.Connectors.Telegram?.DefaultBotToken = MaskSecret(result.Connectors.Telegram?.DefaultBotToken);
         }
 
