@@ -25,7 +25,7 @@ namespace LongRunningJob
                     Logger.LogInformation("Step {Index}", i);
                 }
 
-                await Task.Delay(1000);
+                await Task.Delay(1000, cancellationToken);
             }
         }
 
