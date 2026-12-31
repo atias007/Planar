@@ -79,6 +79,16 @@ public abstract partial class BaseJob : IBaseJob
 
     public abstract void RegisterServices(IConfiguration configuration, IServiceCollection services, IJobExecutionContext context);
 
+    public virtual async ValueTask BeforeExecuteJob(IJobExecutionContext context, CancellationToken cancellationToken = default)
+    {
+        await ValueTask.CompletedTask;
+    }
+
+    public virtual async ValueTask AfterExecuteJob(IJobExecutionContext context, Exception? exception, CancellationToken cancellationToken = default)
+    {
+        await ValueTask.CompletedTask;
+    }
+
     internal async Task<bool> Execute(string json, IHostedJobProperties? hostedProperties, CancellationToken cancellationToken)
     {
         _hostedProperties = hostedProperties;
@@ -113,7 +123,7 @@ public abstract partial class BaseJob : IBaseJob
             LogStartExecute();
 
             _baseJobFactory.StartTiming();
-            await ExecuteJob(_context, ct);
+            await ExecuteJobInner(_context, ct);
             _timeoutTimer?.Stop();
             _baseJobFactory.StopTiming();
 
@@ -383,7 +393,7 @@ public abstract partial class BaseJob : IBaseJob
 
         Logger = ServiceProvider.GetRequiredService<ILogger>();
         LogVersion();
-        await ExecuteJob(_context, JobCancelToken);
+        await ExecuteJobInner(_context, JobCancelToken);
 
         var result = new UnitTestResult
         {
@@ -528,6 +538,26 @@ public abstract partial class BaseJob : IBaseJob
         ValidateInvokeOptions(options);
 
         _baseJobFactory.QueueInvokeJob(id, dueDate, options);
+    }
+
+    private async ValueTask ExecuteJobInner(IJobExecutionContext context, CancellationToken cancellationToken)
+    {
+        await BeforeExecuteJob(context, cancellationToken);
+        Exception? exception = null;
+
+        try
+        {
+            await ExecuteJob(context, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            exception = ex;
+            throw;
+        }
+        finally
+        {
+            await AfterExecuteJob(context, exception, cancellationToken);
+        }
     }
 
     private static void FilterJobData(IDataMap dictionary)
