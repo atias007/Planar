@@ -6,6 +6,7 @@ using MQTTnet.Server;
 using Planar.Common.PeriodicalBatch;
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Net;
 using System.Security.Cryptography;
 using System.Threading;
@@ -13,12 +14,53 @@ using System.Threading.Tasks;
 
 namespace Planar;
 
+/// <summary>
+/// Remembers the ids of recent messages. An id is forgotten when it is older than
+/// <paramref name="retention"/> or when more than <paramref name="capacity"/> newer ids were added,
+/// whichever comes first. Safe to call from any thread.
+/// </summary>
+internal sealed class MessageIdempotencyStore(int capacity, TimeSpan retention)
+{
+    private readonly HashSet<string> _ids = new(StringComparer.Ordinal);
+    private readonly Lock _lock = new();
+    private readonly Queue<(string Id, long Timestamp)> _queue = new(); // oldest first
+    private readonly long _retentionMilliseconds = (long)retention.TotalMilliseconds;
+
+    /// <summary>Returns false when the id was already added and is still remembered.</summary>
+    /// <param name="id">The unique id of the message.</param>
+    /// <param name="timestamp">Current monotonic time in milliseconds (<see cref="Environment.TickCount64"/>).</param>
+    public bool TryAdd(string id, long timestamp)
+    {
+        lock (_lock)
+        {
+            while (_queue.TryPeek(out var oldest) && timestamp - oldest.Timestamp >= _retentionMilliseconds)
+            {
+                RemoveOldest();
+            }
+
+            if (!_ids.Add(id)) { return false; }
+
+            _queue.Enqueue((id, timestamp));
+            if (_queue.Count > capacity) { RemoveOldest(); }
+
+            return true;
+        }
+    }
+
+    private void RemoveOldest()
+    {
+        _ids.Remove(_queue.Dequeue().Id);
+    }
+}
+
 public sealed class MqttBrokerService(ILogger<MqttBrokerService> logger, PeriodicalBatchProducer<AgentInfo> producer) : IHostedService
 {
     private sealed record PublishWrapper(Action<CloudEventArgs> Handler, DateTimeOffset CreatedAt);
 
+    private const int _idempotencyCapacity = 200_000;
     private const int _port = 206;
     private static readonly JsonEventFormatter _formatter = new();
+    private static readonly MessageIdempotencyStore _idempotencyStore = new(_idempotencyCapacity, TimeSpan.FromMinutes(5));
     private MqttServer _mqttServer = null!;
 
     private static readonly ConcurrentDictionary<string, PublishWrapper> _events = [];
@@ -53,9 +95,22 @@ public sealed class MqttBrokerService(ILogger<MqttBrokerService> logger, Periodi
         Publish(args);
     }
 
+    private static bool IsDuplicate(CloudEvent cloudEvent)
+    {
+        var id = cloudEvent.Id;
+
+        // Jobs built with older Planar packages send the channel number (1-2 digits) as id. It is not unique, so it can't be checked.
+        if (id is null || id.Length <= 2) { return false; }
+
+        return !_idempotencyStore.TryAdd(id, Environment.TickCount64);
+    }
+
     private static void Publish(CloudEventArgs args)
     {
+        // Keep this check first: a message without a handler was not processed, so a retry of it is not a duplicate.
         if (!_events.TryGetValue(args.ClientId, out var handler)) { return; }
+        if (IsDuplicate(args.CloudEvent)) { return; }
+
         try
         {
             handler.Handler.Invoke(args);

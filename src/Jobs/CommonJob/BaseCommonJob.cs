@@ -217,14 +217,14 @@ public abstract class BaseCommonJob(JobMonitorUtil jobMonitorUtil, IJobHistoryPe
                     var duration = (int)context.JobRunTime.TotalMilliseconds;
                     await historyDal.PersistJobInstanceData(fid, log, exText, duration, cancellationToken);
                 }
-                catch (Exception ex) when (ex is not TaskCanceledException)
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     var source = nameof(InitializePersistTimer);
                     logger.LogError(ex, errorMessage, source, context.JobDetail.Key.Group, context.JobDetail.Key.Name);
                 }
             }
         }
-        catch (Exception ex) when (ex is not TaskCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             var source = nameof(InitializePersistTimer);
             logger.LogError(ex, errorMessage, source, context.JobDetail.Key.Group, context.JobDetail.Key.Name);

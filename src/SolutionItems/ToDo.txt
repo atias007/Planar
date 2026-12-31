@@ -1,9 +1,23 @@
 ﻿--------------------------------------------------------
 PLAN FOR V 1.8.*
 ----------------
+- exception count does not updated
+- sqlite migration fail
 * unit test: Limit queue with 20mb of data
 * unit test: 2m effected rows
 
+---------------
+[17:29:27 WRN] Fail to LoadDataAsync as JobDetailsResolver resolver
+Quartz.SchedulerException: The Scheduler has been Shutdown.
+   at Quartz.Throw.SchedulerException(String message, Exception cause)
+   at Quartz.Core.QuartzScheduler.ValidateState()
+   at Quartz.Core.QuartzScheduler.GetJobDetail(JobKey jobKey, CancellationToken cancellationToken)
+   at Quartz.Impl.StdScheduler.GetJobDetail(JobKey jobKey, CancellationToken cancellationToken)
+   at Planar.Service.General.JobDetailsResolver.<>c__DisplayClass16_0.<<LoadDataAsync>b__0>d.MoveNext() in C:\Planar\src\Planar.Service\General\JobDetailsResolver.cs:line 161
+--- End of stack trace from previous location ---
+   at Planar.Service.General.JobDetailsResolver.LoadDataAsync() in C:\Planar\src\Planar.Service\General\JobDetailsResolver.cs:line 162
+   at Planar.Service.General.JobDetailsResolver.FillCache(Nullable`1 delaySeconds) in C:\Planar\src\Planar.Service\General\JobDetailsResolver.cs:line 124
+-----------------
 
 *** apply to reports
 *** apply to hooks

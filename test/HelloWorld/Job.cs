@@ -9,7 +9,7 @@ namespace HelloWorld
     {
         public override void Configure(IConfigurationBuilder configurationBuilder, IJobExecutionContext context)
         {
-            Version = new Version(1, 8, 4, 1);
+            Version = new Version(1, 8, 4, 2);
         }
 
         public override async ValueTask ExecuteJob(IJobExecutionContext context, CancellationToken cancellationToken = default)

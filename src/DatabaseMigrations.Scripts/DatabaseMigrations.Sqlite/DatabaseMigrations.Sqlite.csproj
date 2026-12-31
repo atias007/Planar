@@ -11,10 +11,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Scripts\Planar_0001 - startup.sql" />
+    <EmbeddedResource Include="Scripts\Planar_0001.1 - startup planar.sql" />
+    <EmbeddedResource Include="Scripts\Planar_0001 - startup quartz.sql" />
     <EmbeddedResource Include="Scripts\Planar_0003 -history last log.sql" />
     <EmbeddedResource Include="Scripts\Planar_0004 - config source.sql" />
-    <EmbeddedResource Include="Scripts\Planar_0005 - quartz_ver_migration.sql" />
     <EmbeddedResource Include="Scripts\Planar_0006 - agents_table.sql" />
     <EmbeddedResource Include="Scripts\Planar_0011 - job_prop_res.sql" />
     <EmbeddedResource Include="Scripts\Planar_0007 - job_prop_params.sql" />

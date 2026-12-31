@@ -5,6 +5,7 @@ using MQTTnet;
 using MQTTnet.Protocol;
 using Newtonsoft.Json;
 using Planar.Job;
+using SecurityDriven;
 using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -268,7 +269,7 @@ internal sealed partial class PlanarMqttClient : IAsyncDisposable
     {
         var cloudEvent = new CloudEvent
         {
-            Id = Convert.ToString((int)channel),
+            Id = FastGuid.UUID.CreateVersion7().ToString("N"), // Must be unique per message: the broker ignores an id it already handled.
             Type = channel.ToString(),
             Time = DateTimeOffset.UtcNow,
             DataContentType = System.Net.Mime.MediaTypeNames.Application.Json,

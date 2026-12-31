@@ -300,11 +300,12 @@ public class MainService : BackgroundService
 
     private async Task RemoveSchedulerCluster()
     {
+        var instanceId = await _schedulerUtil.SchedulerInstanceId(CancellationToken.None);
         var cluster = new ClusterNode
         {
             Server = Environment.MachineName,
             Port = AppSettings.General.ApiPort,
-            InstanceId = await _schedulerUtil.SchedulerInstanceId(_lifetime.ApplicationStopping)
+            InstanceId = instanceId
         };
 
         var services = new ServiceCollection();
@@ -316,10 +317,10 @@ public class MainService : BackgroundService
 
         if (!AppSettings.Cluster.Clustering) { return; }
 
-        // Monotoring
+        // Monitoring
         var info = new MonitorSystemInfo("Cluster node removed from {{MachineName}}");
         info.MessagesParameters.Add("Port", AppSettings.General.ApiPort.ToString());
-        info.MessagesParameters.Add("InstanceId", await _schedulerUtil.SchedulerInstanceId(_lifetime.ApplicationStopping));
+        info.MessagesParameters.Add("InstanceId", instanceId);
         info.AddMachineName();
         SafeSystemScan(MonitorEvents.ClusterNodeRemoved, info, cancellationToken: _lifetime.ApplicationStopping);
     }
